@@ -2,7 +2,7 @@
 import csv, html, json, os
 H = os.path.dirname(os.path.abspath(__file__))
 E = html.escape
-NAV = [('index.html', 'เครื่อง'), ('model.html', 'โมเดล 3 มิติ'), ('sim.html', 'จำลองการทำงาน'), ('how.html', 'การทำงาน'), ('build.html', 'สร้างเอง'), ('assembly.html', 'ประกอบ'), ('wiring.html', 'วงจร'), ('test.html', 'ทดสอบไฟ'), ('learn.html', 'งานวิจัย'), ('judges.html', 'สำหรับกรรมการ')]
+NAV = [('index.html', 'เครื่อง'), ('model.html', 'โมเดล 3 มิติ'), ('sim.html', 'จำลองการทำงาน'), ('how.html', 'การทำงาน'), ('build.html', 'สร้างเอง'), ('assembly.html', 'ประกอบ'), ('wiring.html', 'วงจร'), ('test.html', 'ควบคุม'), ('learn.html', 'งานวิจัย'), ('judges.html', 'สำหรับกรรมการ')]
 def page(fn, title, body, desc='', extra_head='', script=''):
     links = ''.join(f'<a href="{h}">{t}</a>' for h, t in NAV)
     out = f'''<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -246,67 +246,5 @@ page('wiring.html', 'ภาพต่อวงจร — สถานีตรว
 <div class="row" style="margin-bottom:18px"><a class="btn go" href="downloads/wiring_diagrams.pdf">⬇ ภาพต่อวงจร (PDF 5 หน้า)</a><a class="btn ghost" href="downloads/wire_list.md">⬇ รายการสาย (wire list)</a></div>
 {cards}</div></section>''', 'ภาพต่อวงจรสถานีตรวจคุณภาพเนื้อ 5 หน้า พร้อมรายการสาย')
 
-# ---------------------------------------------------------------- firmware test page
-TEST = r"""
-<section style="padding-top:30px"><div class="wrap" style="max-width:720px">
-<h2>ทดสอบไฟขาว</h2>
-<p class="sub">ต่อ ESP32 ด้วยสาย USB · ใช้ Chrome หรือ Edge บนคอมพิวเตอร์ · ปิด Arduino Serial Monitor ก่อน</p>
-<div id="tMsg" class="note" style="font-size:1.05em;margin:14px 0">ขั้นที่ 1: กด “เชื่อมต่อ” แล้วเลือกพอร์ต USB ของ ESP32</div>
-<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:18px">
-<button class="btn go" id="tConn" style="font-size:1.1em;padding:14px 22px">🔌 เชื่อมต่อ</button>
-<button class="btn ghost" id="tSim">โหมดจำลอง (ไม่มีบอร์ด)</button></div>
-<div class="row" style="gap:14px;margin-bottom:8px">
-<button class="btn go" id="tOn" style="flex:1;font-size:1.4em;padding:26px 10px">💡 เปิดไฟ</button>
-<button class="btn ghost" id="tOff" style="flex:1;font-size:1.4em;padding:26px 10px">ปิดไฟ</button></div>
-<p class="sub" id="tHint" style="margin-top:6px">ได้ยินเสียงแกร๊กที่รีเลย์ และไฟ LED ติด/ดับ · ถ้าสลับกัน (กดเปิดแล้วดับ) ให้แก้ RELAY_ACTIVE_LOW เป็น false ใน firmware</p>
-<h3 style="margin-top:22px">ค่าจากเครื่อง</h3>
-<table id="tTab" style="width:100%;border-collapse:collapse"><tr><td>ไฟ 12 V / E-stop</td><td id="s_pw">–</td></tr><tr><td>แรงดันขา ESTOP_OK</td><td id="s_mv">–</td></tr><tr><td>เซนเซอร์ถาด E18</td><td id="s_ir">–</td></tr><tr><td>ปุ่ม START</td><td id="s_st">–</td></tr><tr><td>สถานะ / มอเตอร์</td><td id="s_state">–</td></tr><tr><td>AS7341 / MLX90614</td><td id="s_i2c">–</td></tr></table>
-<h3 style="margin-top:22px">กล้อง</h3>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn ghost" id="cOn">📷 เปิดกล้อง</button><select id="cSel" style="min-width:0"></select><span id="cInfo" class="chip">ยังไม่เปิด</span></div>
-<video id="cVid" autoplay playsinline muted style="width:100%;max-height:360px;background:#000;border-radius:8px;display:none"></video>
-<details style="margin-top:26px"><summary style="cursor:pointer;font-weight:600">ขั้นสูง (สายพาน · พิมพ์คำสั่งเอง)</summary>
-<div style="margin-top:12px">
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn ghost" data-c="STATUS">STATUS</button><button class="btn ghost" data-c="PING">PING</button><label>ระยะ mm <input id="iAdv" type="number" value="100" style="width:80px"></label><button class="btn ghost" id="bAdv">ADV เดินหน้า</button><button class="btn ghost" data-c="STOP">STOP</button></div>
-<pre id="tLog" style="height:200px;overflow:auto;margin:0;font-size:.82em;white-space:pre-wrap"></pre>
-<div class="row" style="gap:8px;margin-top:8px"><input id="tIn" placeholder="พิมพ์คำสั่ง แล้วกด Enter" style="flex:1;min-width:0"><button class="btn ghost" id="tSend">ส่ง</button></div>
-</div></details>
-</div></section>
-<script>
-(()=>{
-const $=id=>document.getElementById(id); const log=$('tLog'); let port=null, writer=null, sim=false, buf='';
-const msg=(t,bad)=>{const m=$('tMsg'); m.textContent=t; m.style.borderColor=bad?'#d32f2f':''; };
-const add=(t)=>{const d=document.createElement('div'); d.textContent=t; log.appendChild(d); log.scrollTop=log.scrollHeight; while(log.childNodes.length>300) log.removeChild(log.firstChild);};
-const ready=()=>!!(sim||writer);
-let onLine=function(l){ if(!/"ev":"(status|pins)"/.test(l)) add('← '+l); try{const j=JSON.parse(l); if(j.ev==='led_ok') msg('✅ บอร์ดรับคำสั่งไฟแล้ว'); else if(j.ev==='error') msg('บอร์ดแจ้ง: '+j.msg,true); else if(j.ev==='boot') msg('✅ เชื่อมต่อแล้ว (บอร์ดเพิ่งรีเซ็ต) กด “เปิดไฟ” ได้เลย');}catch(e){} }
-function feed(t){buf+=t; let i; while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim(); buf=buf.slice(i+1); if(l) onLine(l);} }
-async function send(c){ if(!ready()){msg('ยังไม่ได้เชื่อมต่อ — กด “เชื่อมต่อ” ก่อน',true);return false}
- if(c!=='STATUS'&&c!=='PINS') add('→ '+c); if(sim){setTimeout(()=>feed('{"ev":"led_ok"}\n'),100);return true}
- try{await writer.write(new TextEncoder().encode(c+'\n'));return true}catch(e){msg('ส่งไม่สำเร็จ: '+e.message+' — ลองกดเชื่อมต่อใหม่',true);return false} }
-$('tConn').onclick=async()=>{
- if(!('serial' in navigator)){msg('เบราว์เซอร์นี้ไม่รองรับ — ใช้ Chrome หรือ Edge บนคอมพิวเตอร์ (ต้องเปิดผ่าน https)',true);return}
- try{ port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); writer=port.writable.getWriter(); msg('กำลังเชื่อมต่อ… รอบอร์ดรีเซ็ต 2 วินาที'); $('tConn').textContent='✅ เชื่อมต่อแล้ว';
-  (async()=>{const rd=port.readable.getReader(); const dec=new TextDecoder(); try{for(;;){const {value,done}=await rd.read(); if(done)break; if(value) feed(dec.decode(value,{stream:true}))}}catch(e){msg('การเชื่อมต่อหลุด: '+e.message,true)} })();
-  setTimeout(()=>{send('PING').then(()=>msg('✅ เชื่อมต่อแล้ว กด “เปิดไฟ” ได้เลย'))},2200);
- }catch(e){ writer=null; msg(e.name==='NetworkError'||/open/i.test(e.message)?'เปิดพอร์ตไม่ได้ — ปิด Serial Monitor / โปรแกรมอื่นที่ใช้พอร์ตนี้ แล้วลองใหม่ ('+e.message+')':'ไม่ได้เลือกพอร์ต ('+e.message+')',true)} };
-$('tSim').onclick=()=>{sim=true; msg('โหมดจำลอง: ไม่ได้สั่งบอร์ดจริง'); $('tConn').disabled=true; $('tSim').disabled=true};
-$('tOn').onclick=()=>send('LED W 255'); $('tOff').onclick=()=>send('LED W 0');
-document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
-$('bAdv').onclick=()=>send('ADV '+(+$('iAdv').value||0));
-$('tSend').onclick=()=>{const v=$('tIn').value.trim(); if(v){send(v);$('tIn').value=''}}; $('tIn').onkeydown=e=>{if(e.key==='Enter')$('tSend').click()};
-
-// ---- live values (poll STATUS + PINS every 2 s)
-function paint(j){ if(j.ev==='status'){ $('s_pw').textContent=j.power_ok?'✅ มีไฟ 12 V':'⛔ ไม่มีไฟ 12 V / E-stop ถูกกด'; $('s_state').textContent=j.state+' · '+(j.moving?'มอเตอร์หมุน':'หยุด'); $('s_i2c').textContent=(j.as7341?'พบ':'ไม่พบ')+' / '+(j.mlx90614?'พบ':'ไม่พบ'); } else if(j.ev==='pins'){ $('s_mv').textContent=j.estop_ok_mv+' mV (ปกติ ≈ 3000 เมื่อมีไฟ 12 V)'; $('s_ir').textContent=j.ir?'🟥 มีถาด/ของบัง':'ว่าง'; $('s_st').textContent=j.start?'ไม่ได้กด':'กดอยู่'; } }
-const _onLine=onLine; onLine=function(l){_onLine(l); try{paint(JSON.parse(l))}catch(e){}};
-setInterval(()=>{ if(ready()&&!document.hidden){ send('STATUS'); send('PINS'); } },2000);
-// ---- camera (browser getUserMedia)
-let stream=null;
-async function listCams(){ try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput'); $('cSel').innerHTML=d.map((x,i)=>'<option value="'+x.deviceId+'">'+(x.label||('กล้อง '+(i+1)))+'</option>').join('')}catch(e){} }
-$('cOn').onclick=async()=>{ try{ if(stream) stream.getTracks().forEach(t=>t.stop()); const id=$('cSel').value; stream=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:1280,height:720}:{width:1280,height:720}}); const v=$('cVid'); v.srcObject=stream; v.style.display='block'; await listCams(); $('cInfo').textContent='เปิดแล้ว'; }catch(e){ $('cInfo').textContent='เปิดกล้องไม่ได้: '+e.message } };
-$('cSel').onchange=()=>{ if(stream) $('cOn').click() };
-setInterval(()=>{ const v=$('cVid'); if(!stream||!v.videoWidth) return; const c=document.createElement('canvas'); c.width=64; c.height=36; const x=c.getContext('2d'); x.drawImage(v,0,0,64,36); const d=x.getImageData(0,0,64,36).data; let m=0; for(let i=0;i<d.length;i+=4) m+=(d[i]+d[i+1]+d[i+2])/3; m=Math.round(m/(d.length/4)); $('cInfo').textContent=v.videoWidth+'×'+v.videoHeight+' · ความสว่างเฉลี่ย '+m+'/255'; },1000);
-window.addEventListener('beforeunload',()=>{if(writer){try{writer.write(new TextEncoder().encode('ALLOFF\nSTOP\n'))}catch(e){}}});
-})();
-</script>
-"""
-page('test.html', 'ทดสอบไฟขาว — สถานีตรวจเนื้อ', TEST, 'หน้าเว็บทดสอบไฟขาวและเฟิร์มแวร์ ESP32 ผ่าน Web Serial')
-page('test.html', 'ทดสอบโปรแกรม — สถานีตรวจเนื้อ', TEST, 'หน้าเว็บทดสอบเฟิร์มแวร์ ESP32 ผ่าน Web Serial')
+# ---------------------------------------------------------------- control + data collection page (body in control.body.html)
+page('test.html', 'ควบคุมเครื่อง — สถานีตรวจเนื้อ', open(os.path.join(H, 'control.body.html'), encoding='utf-8').read(), 'ควบคุมเครื่องและเก็บข้อมูลเทรนผ่าน Web Serial')

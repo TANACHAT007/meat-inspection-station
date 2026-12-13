@@ -1,0 +1,133 @@
+<style>
+.cc{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
+.cc h2{margin:6px 0 2px}.cc .sub{margin:0 0 14px;color:var(--muted)}
+.bar{position:sticky;top:62px;z-index:20;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px;margin:0 0 16px;border-radius:16px;background:var(--panel);box-shadow:var(--shadow);border:1px solid var(--line)}
+.pill{padding:5px 12px;border-radius:999px;font-size:14px;background:var(--panel2);white-space:nowrap}.pill.ok{background:color-mix(in srgb,var(--ok) 18%,var(--panel));color:var(--ok);font-weight:600}.pill.bad{background:color-mix(in srgb,var(--accent) 16%,var(--panel));color:var(--accent);font-weight:600}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px}
+.k{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:var(--shadow)}.k h3{margin:0 0 10px;font-size:18px}
+.row2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.cc button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:12px 16px;font-weight:600;background:var(--panel2);color:var(--text);transition:transform .2s}.cc button:active{transform:scale(.96)}.cc button:disabled{opacity:.45;cursor:not-allowed}
+.cc button.p{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}.cc button.big{flex:1;font-size:19px;padding:20px 10px}.cc button.stop{background:#c62828;color:#fff;font-size:18px}
+.cc input,.cc select{font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);min-width:0}
+.cc input[type=range]{padding:0;width:100%}
+.tabv{width:100%;border-collapse:collapse}.tabv td{padding:6px 4px;border-bottom:1px solid var(--line)}.tabv td:last-child{text-align:right;font-weight:600}
+#cVid{width:100%;max-height:340px;background:#000;border-radius:12px;display:none;margin-top:8px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}.th{position:relative}.th img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;display:block}.th b{position:absolute;left:4px;top:4px;font-size:11px;padding:1px 6px;border-radius:8px;background:rgba(0,0,0,.65);color:#fff}.th i{position:absolute;right:4px;top:2px;font-style:normal;cursor:pointer;color:#fff;text-shadow:0 0 3px #000}
+#tLog{height:180px;overflow:auto;margin:0;font-size:12px;white-space:pre-wrap;background:var(--panel2);padding:8px;border-radius:10px}
+.msg{padding:10px 14px;border-radius:12px;background:var(--panel2);margin:0 0 14px}.msg.bad{background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent)}
+.sp{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+</style>
+<div class="cc">
+<h2>ควบคุมเครื่อง และเก็บข้อมูลเทรน</h2>
+<p class="sub">ต่อ ESP32 ด้วย USB · Chrome / Edge บนคอมพิวเตอร์ · ปิด Arduino Serial Monitor ก่อน</p>
+<div class="bar"><button class="p" id="tConn">🔌 เชื่อมต่อ</button><button id="tSim">โหมดจำลอง</button><span class="pill" id="pConn">ยังไม่เชื่อมต่อ</span><span class="pill" id="pPw">12 V –</span><span class="pill" id="pIr">ถาด –</span><span class="pill" id="pSt">สถานะ –</span><span class="pill" id="pLed">ไฟขาว –</span></div>
+<div id="tMsg" class="msg">ขั้นที่ 1: กด “เชื่อมต่อ” แล้วเลือกพอร์ต USB ของ ESP32</div>
+
+<div class="g2">
+<div class="k"><h3>💡 ไฟขาว (รีเลย์)</h3><div class="row2"><button class="p big" id="tOn">เปิดไฟ</button><button class="big" id="tOff">ปิดไฟ</button></div>
+<p class="sub" style="margin:6px 0 0;font-size:13px">เปิด/ปิดเท่านั้น · ถ้ากดเปิดแล้วดับ แก้ RELAY_ACTIVE_LOW ใน firmware</p></div>
+
+<div class="k"><h3>⚙️ สายพาน</h3>
+<div class="sp"><span>กำลังมอเตอร์</span><b id="vDuty">60 %</b></div><input type="range" id="rDuty" min="20" max="100" value="60">
+<div class="row2"><input id="iMm" type="number" value="50" min="1" max="1000" style="width:90px"><span>มม.</span><button data-mm="10">10</button><button data-mm="50">50</button><button data-mm="100">100</button></div>
+<div class="row2"><button class="p big" id="bFwd">▶ เดินหน้า</button><button class="big" id="bBack">◀ ถอยหลัง</button></div>
+<div class="row2"><button class="stop big" id="bStop">⏹ หยุด</button></div>
+<details style="margin-top:8px"><summary style="cursor:pointer">ปรับเทียบระยะ (CAL)</summary><p class="sub" style="font-size:13px;margin:6px 0">1) กด “เดินหน้า 100 มม.” 2) วัดระยะจริง 3) ใส่ค่าแล้วกดปรับ ค่าความเร็วอ้างอิง = <b id="vK">–</b> มม./วิ ที่ 100 %</p>
+<div class="row2"><button id="bAdv100">เดินหน้า 100 มม.</button><input id="iMeas" type="number" placeholder="วัดได้ (มม.)" style="width:130px"><button id="bCal">ปรับ CAL</button></div></details>
+<details style="margin-top:8px"><summary style="cursor:pointer">วงรอบอัตโนมัติ</summary><div class="row2"><button id="bRun">RUN</button><button id="bNext">NEXT</button><button data-c="AUTO 1">AUTO 1</button><button data-c="AUTO 0">AUTO 0</button></div></details></div>
+
+<div class="k"><h3>📟 ค่าจากเครื่อง</h3><table class="tabv"><tr><td>แรงดันขา ESTOP_OK</td><td id="s_mv">–</td></tr><tr><td>ปุ่ม START</td><td id="s_st">–</td></tr><tr><td>AS7341 / MLX90614</td><td id="s_i2c">–</td></tr><tr><td>อุณหภูมิผิว / อากาศ</td><td id="s_t">–</td></tr><tr><td>MQ-137 (ดิบ)</td><td id="s_mq">–</td></tr></table>
+<div class="row2"><button id="bRead">อ่านเซนเซอร์ (READ)</button><button data-c="STATUS">STATUS</button></div></div>
+
+<div class="k"><h3>📷 กล้อง</h3><div class="row2"><button id="cOn">เปิดกล้อง</button><select id="cSel" style="flex:1"></select></div><span class="pill" id="cInfo">ยังไม่เปิด</span><video id="cVid" autoplay playsinline muted></video></div>
+</div>
+
+<div class="k" style="margin-top:16px"><h3>🧪 เก็บข้อมูลเทรน (การ์ดเนื้อ / เนื้อจริง)</h3>
+<p class="sub" style="margin:0 0 8px;font-size:14px">วางการ์ดใต้กล้อง → เลือกเกรดไขมันแทรก → กด “ถ่ายเก็บ” (ระบบเปิดไฟ ถ่ายภาพ อ่านเซนเซอร์ แล้วปิดไฟให้) · ถ่ายซ้ำหลายมุม/หลายแสงยิ่งดี · ข้อมูลอยู่ในเบราว์เซอร์นี้จนกว่าจะส่งออก</p>
+<div class="row2"><select id="dLab"><option value="low">low (ไขมันน้อย)</option><option value="medium">medium</option><option value="high">high (ไขมันแทรกมาก)</option></select><input id="dCard" placeholder="รหัสการ์ด เช่น P03" style="width:150px"><input id="dNote" placeholder="หมายเหตุ" style="flex:1"><label><input type="checkbox" id="dLed" checked> เปิดไฟให้เอง</label></div>
+<div class="row2"><button class="p" id="dShot">📸 ถ่ายเก็บ</button><button id="dZip">⬇ ส่งออก ZIP</button><button id="dClr">ลบทั้งหมด</button><span class="pill" id="dCnt">0 ภาพ</span></div>
+<div class="thumbs" id="dTh"></div>
+<p class="sub" style="font-size:13px;margin:10px 0 0">เทรน: แตก ZIP แล้วรัน <code>python train.py โฟลเดอร์ที่แตก</code> (ใน <code>08_firmware/host</code>) · ชุดการ์ดเนื้อจริงสำหรับพิมพ์: <a href="downloads/print_cards.pdf">print_cards.pdf</a> (14 การ์ด 3 หน้า · พิมพ์ 100 % กระดาษด้าน) · <a href="downloads/train.py">train.py</a> · <a href="downloads/meat_photos_attribution.csv">ที่มา/ลิขสิทธิ์ภาพ (CC)</a></p></div>
+
+<details style="margin-top:16px"><summary style="cursor:pointer;font-weight:600">ขั้นสูง · เทอร์มินัล</summary><pre id="tLog"></pre><div class="row2"><input id="tIn" placeholder="พิมพ์คำสั่ง แล้วกด Enter" style="flex:1"><button id="tSend">ส่ง</button></div></details>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id); let port=null,writer=null,sim=false,buf='',ledOn=false,waiters=[];
+const msg=(t,bad)=>{const m=$('tMsg');m.textContent=t;m.className='msg'+(bad?' bad':'')};
+const log=$('tLog'),add=t=>{const d=document.createElement('div');d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;while(log.childNodes.length>300)log.removeChild(log.firstChild)};
+const pill=(id,txt,cls)=>{const e=$(id);e.textContent=txt;e.className='pill '+(cls||'')};
+const ready=()=>!!(sim||writer); const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let last={}; 
+function fix(l){return l.replace(/\bnan\b/gi,'null')}
+function onLine(raw){const l=fix(raw);let j;try{j=JSON.parse(l)}catch(e){add('← '+raw);return}
+ if(j.ev!=='status'&&j.ev!=='pins')add('← '+raw);
+ if(j.ev==='status'){pill('pPw',j.power_ok?'12 V ✓':'12 V ✗ (E-stop?)',j.power_ok?'ok':'bad');pill('pSt',j.state+(j.moving?' · หมุน':''));$('s_i2c').textContent=(j.as7341?'พบ':'ไม่พบ')+' / '+(j.mlx90614?'พบ':'ไม่พบ');$('vK').textContent=j.k_full;if(j.duty_pct!=null&&document.activeElement!==$('rDuty')){$('rDuty').value=j.duty_pct;$('vDuty').textContent=j.duty_pct+' %'}}
+ else if(j.ev==='pins'){$('s_mv').textContent=j.estop_ok_mv+' mV (ปกติ ≈ 3000)';$('s_st').textContent=j.start?'ไม่ได้กด':'กดอยู่';pill('pIr',j.ir?'ถาด: มี':'ถาด: ว่าง',j.ir?'ok':'')}
+ else if(j.ev==='sensors'){last=j;$('s_t').textContent=(j.t_obj==null?'–':j.t_obj)+' / '+(j.t_amb==null?'–':j.t_amb)+' °C';$('s_mq').textContent=j.mq137_raw;waiters.splice(0).forEach(f=>f(j))}
+ else if(j.ev==='error')msg('บอร์ดแจ้ง: '+j.msg,true);
+ else if(j.ev==='led_ok')msg('✅ บอร์ดรับคำสั่งไฟแล้ว')}
+function feed(t){buf+=t;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l)onLine(l)}}
+async function send(c){if(!ready()){msg('ยังไม่ได้เชื่อมต่อ — กด “เชื่อมต่อ” ก่อน',true);return false}
+ if(c!=='STATUS'&&c!=='PINS')add('→ '+c);
+ if(sim){setTimeout(()=>simReply(c),100);return true}
+ try{await writer.write(new TextEncoder().encode(c+'\n'));return true}catch(e){msg('ส่งไม่สำเร็จ: '+e.message+' — ลองเชื่อมต่อใหม่',true);return false}}
+const S={duty:60};
+function simReply(c){const u=c.toUpperCase();const o=[];
+ if(u==='STATUS')o.push({ev:'status',state:'idle',moving:0,power_ok:1,k_full:100,duty_pct:S.duty,as7341:0,mlx90614:0});
+ else if(u==='PINS')o.push({ev:'pins',estop_ok_mv:3150,estop_ok_digital:1,ir:0,start:1});
+ else if(u.startsWith('LED'))o.push({ev:'led_ok'});else if(u.startsWith('SPEED')){S.duty=+u.split(' ')[1]}
+ else if(u==='READ')o.push({ev:'sensors',id:0,t_obj:4.2,t_amb:24.8,mq137_raw:812,as:null});
+ o.forEach(x=>feed(JSON.stringify(x)+'\n'))}
+$('tConn').onclick=async()=>{if(!('serial' in navigator)){msg('เบราว์เซอร์นี้ไม่รองรับ Web Serial — ใช้ Chrome/Edge บนคอมพิวเตอร์ (ผ่าน https)',true);return}
+ try{port=await navigator.serial.requestPort();await port.open({baudRate:115200});writer=port.writable.getWriter();msg('กำลังเชื่อมต่อ… รอบอร์ดรีเซ็ต 2 วินาที');pill('pConn','เชื่อมต่อแล้ว','ok');$('tConn').disabled=true;$('tSim').disabled=true;
+  (async()=>{const rd=port.readable.getReader(),dec=new TextDecoder();try{for(;;){const{value,done}=await rd.read();if(done)break;if(value)feed(dec.decode(value,{stream:true}))}}catch(e){msg('การเชื่อมต่อหลุด: '+e.message,true);pill('pConn','หลุด','bad')}})();
+  setTimeout(()=>{send('STATUS');send('PINS');msg('✅ พร้อมใช้งาน')},2300)
+ }catch(e){writer=null;msg(/open|busy|NetworkError/i.test(e.name+e.message)?'เปิดพอร์ตไม่ได้ — ปิด Serial Monitor / โปรแกรมอื่นที่ใช้พอร์ตนี้ แล้วลองใหม่':'ไม่ได้เลือกพอร์ต ('+e.message+')',true)}};
+$('tSim').onclick=()=>{sim=true;pill('pConn','โหมดจำลอง','ok');msg('โหมดจำลอง: ไม่ได้สั่งบอร์ดจริง');$('tConn').disabled=true;$('tSim').disabled=true;send('STATUS');send('PINS')};
+const led=async on=>{ledOn=on;pill('pLed',on?'ไฟขาว: เปิด':'ไฟขาว: ปิด',on?'ok':'');return send(on?'LED W 255':'LED W 0')};
+$('tOn').onclick=()=>led(true);$('tOff').onclick=()=>led(false);
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
+document.querySelectorAll('[data-mm]').forEach(b=>b.onclick=()=>{$('iMm').value=b.dataset.mm});
+$('rDuty').oninput=e=>{$('vDuty').textContent=e.target.value+' %'};$('rDuty').onchange=e=>send('SPEED '+e.target.value);
+const mm=()=>Math.max(1,Math.min(1000,+$('iMm').value||0));
+$('bFwd').onclick=()=>send('ADV '+mm());$('bBack').onclick=()=>send('ADV -'+mm());$('bStop').onclick=()=>send('STOP');
+$('bAdv100').onclick=()=>send('ADV 100');$('bCal').onclick=()=>{const m=+$('iMeas').value;if(m>5)send('CAL '+m);else msg('ใส่ระยะที่วัดได้ก่อน',true)};
+$('bRun').onclick=()=>send('RUN');$('bNext').onclick=()=>send('NEXT');
+const readSensors=()=>new Promise(res=>{if(!ready())return res(null);const t=setTimeout(()=>res(null),2500);waiters.push(j=>{clearTimeout(t);res(j)});send('READ')});
+$('bRead').onclick=readSensors;
+$('tSend').onclick=()=>{const v=$('tIn').value.trim();if(v){send(v);$('tIn').value=''}};$('tIn').onkeydown=e=>{if(e.key==='Enter')$('tSend').click()};
+setInterval(()=>{if(ready()&&!document.hidden){send('STATUS');send('PINS')}},2000);
+// ---------------- camera
+let stream=null;
+async function cams(){try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput');$('cSel').innerHTML=d.map((x,i)=>'<option value="'+x.deviceId+'">'+(x.label||('กล้อง '+(i+1)))+'</option>').join('')}catch(e){}}
+$('cOn').onclick=async()=>{try{if(stream)stream.getTracks().forEach(t=>t.stop());const id=$('cSel').value;stream=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:1280,height:720}:{width:1280,height:720}});const v=$('cVid');v.srcObject=stream;v.style.display='block';await cams();if(id)$('cSel').value=id}catch(e){$('cInfo').textContent='เปิดกล้องไม่ได้: '+e.message}};
+$('cSel').onchange=()=>{if(stream)$('cOn').click()};
+const bright=()=>{const v=$('cVid');if(!stream||!v.videoWidth)return null;const c=document.createElement('canvas');c.width=64;c.height=36;const x=c.getContext('2d');x.drawImage(v,0,0,64,36);const d=x.getImageData(0,0,64,36).data;let m=0;for(let i=0;i<d.length;i+=4)m+=(d[i]+d[i+1]+d[i+2])/3;return Math.round(m/(d.length/4))};
+setInterval(()=>{const v=$('cVid'),b=bright();if(b!==null)$('cInfo').textContent=v.videoWidth+'×'+v.videoHeight+' · สว่างเฉลี่ย '+b+'/255'},1000);
+// ---------------- dataset (IndexedDB)
+let db;const open=()=>new Promise((res,rej)=>{const r=indexedDB.open('meatdata',1);r.onupgradeneeded=()=>r.result.createObjectStore('shots',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const tx=(m,f)=>new Promise((res,rej)=>{const t=db.transaction('shots',m),s=t.objectStore('shots'),r=f(s);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)});
+async function refresh(){const all=await tx('readonly',s=>s.getAll());$('dCnt').textContent=all.length+' ภาพ';const th=$('dTh');th.innerHTML='';all.slice(-60).reverse().forEach(a=>{const d=document.createElement('div');d.className='th';const u=URL.createObjectURL(a.blob);d.innerHTML='<img src="'+u+'"><b>'+a.label+(a.card?' · '+a.card:'')+'</b><i title="ลบ">✕</i>';d.querySelector('i').onclick=async()=>{await tx('readwrite',s=>s.delete(a.id));refresh()};th.appendChild(d)})}
+$('dShot').onclick=async()=>{const v=$('cVid');if(!stream||!v.videoWidth){msg('เปิดกล้องก่อน',true);return}
+ const wantLed=$('dLed').checked&&ready();if(wantLed){await led(true);await sleep(700)}
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);const b=bright();
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));const sj=await readSensors();if(wantLed)await led(false);
+ await tx('readwrite',s=>s.add({blob,label:$('dLab').value,card:$('dCard').value.trim(),note:$('dNote').value.trim(),time:new Date().toISOString(),bright:b,led:wantLed?1:0,t_obj:sj&&sj.t_obj,t_amb:sj&&sj.t_amb,mq:sj&&sj.mq137_raw}));
+ msg('✅ บันทึกภาพแล้ว');refresh()};
+$('dClr').onclick=async()=>{if(confirm('ลบภาพที่เก็บไว้ทั้งหมดในเบราว์เซอร์นี้?')){await tx('readwrite',s=>s.clear());refresh()}};
+// minimal ZIP (store)
+const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};
+function zip(files){const enc=new TextEncoder(),parts=[],cd=[];let off=0;const u16=v=>[v&255,v>>8&255],u32=v=>[v&255,v>>8&255,v>>16&255,v>>24&255];
+ for(const f of files){const n=enc.encode(f.name),c=crc(f.data),h=new Uint8Array([0x50,0x4b,3,4,20,0,0,8,0,0,0,0,0,0,...u32(c),...u32(f.data.length),...u32(f.data.length),...u16(n.length),0,0]);parts.push(h,n,f.data);
+  cd.push(new Uint8Array([0x50,0x4b,1,2,20,0,20,0,0,8,0,0,0,0,0,0,...u32(c),...u32(f.data.length),...u32(f.data.length),...u16(n.length),0,0,0,0,0,0,0,0,0,0,0,0,...u32(off)]),n);off+=h.length+n.length+f.data.length}
+ let cs=0;cd.forEach(x=>cs+=x.length);const end=new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0]);return new Blob([...parts,...cd,end],{type:'application/zip'})}
+$('dZip').onclick=async()=>{const all=await tx('readonly',s=>s.getAll());if(!all.length){msg('ยังไม่มีภาพ',true);return}
+ const files=[];let csv='file,label,card,note,time,brightness,led,t_obj,t_amb,mq137\n';
+ for(let i=0;i<all.length;i++){const a=all[i],fn='images/'+String(i+1).padStart(4,'0')+'.jpg';files.push({name:fn,data:new Uint8Array(await a.blob.arrayBuffer())});csv+=[fn,a.label,a.card,'"'+(a.note||'').replace(/"/g,'""')+'"',a.time,a.bright,a.led,a.t_obj??'',a.t_amb??'',a.mq??''].join(',')+'\n'}
+ files.unshift({name:'labels.csv',data:new TextEncoder().encode('﻿'+csv)});const u=URL.createObjectURL(zip(files));const l=document.createElement('a');l.href=u;l.download='meat_dataset_'+new Date().toISOString().slice(0,10)+'.zip';l.click();msg('✅ ส่งออก ZIP แล้ว ('+all.length+' ภาพ)')};
+open().then(d=>{db=d;refresh()}).catch(e=>msg('เบราว์เซอร์นี้เก็บข้อมูลไม่ได้: '+e.message,true));
+window.addEventListener('beforeunload',()=>{if(writer){try{writer.write(new TextEncoder().encode('ALLOFF\nSTOP\n'))}catch(e){}}});
+})();
+</script>

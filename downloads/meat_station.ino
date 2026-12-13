@@ -136,13 +136,14 @@ static void setLed(const String &ch, int v) {
 }
 static void allLedOff() { relayWrite(false); }
 
+static String jn(float v) { return isnan(v) ? String("null") : String(v, 2); }   // NaN is not valid JSON
 static void readSensors() {
   float to = NAN, ta = NAN;
   if (have_mlx) { to = mlx.readObjectTempC(); ta = mlx.readAmbientTempC(); }
   long mq = 0;
   for (int i = 0; i < 16; i++) { mq += analogRead(PIN_MQ); delay(2); }
   mq /= 16;
-  Serial.printf("{\"ev\":\"sensors\",\"id\":%lu,\"t_obj\":%.2f,\"t_amb\":%.2f,\"mq137_raw\":%ld,\"as\":", (unsigned long)tray_id, to, ta, mq);
+  Serial.printf("{\"ev\":\"sensors\",\"id\":%lu,\"t_obj\":%s,\"t_amb\":%s,\"mq137_raw\":%ld,\"as\":", (unsigned long)tray_id, jn(to).c_str(), jn(ta).c_str(), mq);
   if (have_as && as7341.readAllChannels()) {
     // F1 415, F2 445, F3 480, F4 515, F5 555, F6 590, F7 630, F8 680 nm, Clear, NIR
     Serial.printf("[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u]",
