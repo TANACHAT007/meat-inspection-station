@@ -27,8 +27,6 @@ static const int PIN_START = 32;     // START button to GND (internal pull-up)
 static const int PIN_ESTOP_OK = 33;  // HIGH = 12 V present (E-stop released), through optocoupler or 100k/47k divider
 static const int PIN_LED_W = 16;     // single-channel RELAY module IN: white COB 12 V (on/off only, no dimming)
 static const bool RELAY_ACTIVE_LOW = true;  // most 1-ch relay modules pull in when IN = LOW. Set false if yours turns on with HIGH
-static const int PIN_LED_NIR = 17;   // MOSFET gate: NIR 850 nm bars
-static const int PIN_LED_UV = 18;    // MOSFET gate: UV 365 nm bars
 static const int PIN_BUZZER = 19;
 static const int PIN_SDA = 21;
 static const int PIN_SCL = 22;
@@ -170,10 +168,8 @@ static void relayWrite(bool on) { digitalWrite(PIN_LED_W, (on != RELAY_ACTIVE_LO
 static void setLed(const String &ch, int v) {
   v = constrain(v, 0, 255);
   if (ch == "W") relayWrite(v > 0);
-  else if (ch == "NIR") ledcWrite(PIN_LED_NIR, v);
-  else if (ch == "UV") ledcWrite(PIN_LED_UV, v);
 }
-static void allLedOff() { relayWrite(false); ledcWrite(PIN_LED_NIR, 0); ledcWrite(PIN_LED_UV, 0); }
+static void allLedOff() { relayWrite(false); }
 
 static void readSensors() {
   float to = NAN, ta = NAN;
@@ -248,7 +244,6 @@ void setup() {
   pinMode(PIN_IR, INPUT); pinMode(PIN_START, INPUT_PULLUP); pinMode(PIN_ESTOP_OK, INPUT);
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_LED_W, RELAY_ACTIVE_LOW ? HIGH : LOW); pinMode(PIN_LED_W, OUTPUT);   // relay OFF before anything else
-  ledcAttach(PIN_LED_NIR, 5000, 8); ledcAttach(PIN_LED_UV, 5000, 8);
   allLedOff();
   analogReadResolution(12);
   Wire.begin(PIN_SDA, PIN_SCL);

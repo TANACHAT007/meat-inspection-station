@@ -13,7 +13,6 @@
 | 32 | ปุ่ม START | ต่อลง GND (pull-up ภายใน) กดสลับ RUN/STOP |
 | 33 | ESTOP_OK | อ่านราง 12 V ผ่านออปโตคัปเปลอร์หรือตัวแบ่ง 100k/33k (≈ 3.0 V ที่ 12 V; 47k ได้ ≈ 3.8 V เกินพิกัด ESP32): HIGH = ไฟมา |
 | 16 | **รีเลย์ 1 ช่อง** ไฟ LED ขาว (COM=+12 V, NO=+LED) | เปิด/ปิดเท่านั้น · `RELAY_ACTIVE_LOW=true` (IN=LOW ดูด) |
-| 17 / 18 | MOSFET ไฟ NIR 850 / UV 365 (ชุด Plus) | 5 kHz PWM |
 | 19 | Buzzer | |
 | 21 / 22 | I²C: AS7341 + MLX90614 | ผ่านคอนเนคเตอร์ blind-mate/GX16 ของฝา |
 | 35 | MQ-137 AO | **ต้องมีตัวแบ่ง 10k/20k** (AO ขึ้นถึง 5 V) |
@@ -25,7 +24,7 @@
 ตำแหน่งมาจาก **encoder** (ลูปตำแหน่ง 1 kHz + โปรไฟล์สามเหลี่ยมคางหมู) — ค่าเริ่มต้น 11 PPR × 4 × 90 เฟือง ≈ 39.4 counts/มม. (ข้อมูลผู้ขาย) **ต้องปรับด้วย `CAL`**
 
 ## 3) โปรโตคอลสาย (115200, คำสั่งละบรรทัด, ตอบเป็น JSON ต่อบรรทัด)
-`PING` · `STATUS` · `RUN` · `STOP` · `SPEED <mm/s>` · `DIST <cam> <sen> <clear>` · `ADV <mm>` · `LED <W|NIR|UV> <0-255>` · `ALLOFF` · `READ` · `NEXT` · `AUTO 0|1` · `CAL <counts/mm>` · `PID <kp> <ki> <kd>` · `ENC`
+`PING` · `STATUS` · `RUN` · `STOP` · `SPEED <mm/s>` · `DIST <cam> <sen> <clear>` · `ADV <mm>` · `LED W <0|1-255>` (เปิด/ปิด) · `ALLOFF` · `READ` · `NEXT` · `AUTO 0|1` · `CAL <counts/mm>` · `PID <kp> <ki> <kd>` · `ENC`
 เหตุการณ์: `boot, state, at_cam, sensors{t_obj,t_amb,mq137_raw,as[10]}, tray_done, error, status, pid, enc`
 
 ## 4) ขั้นตอนใช้งานจริงครั้งแรก (ตามลำดับ)

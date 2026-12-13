@@ -26,15 +26,6 @@
 <p style="margin:4px 0 10px">เปิด/ปิดเท่านั้น หรี่ไม่ได้ · ได้ยินเสียง “แกร๊ก” ที่รีเลย์ และไฟ LED ติด/ดับ</p>
 <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn go" data-c="LED W 255">💡 เปิดไฟขาว</button><button class="btn ghost" data-c="LED W 0">ปิดไฟขาว</button><button class="btn ghost" data-c="ALLOFF">ปิดไฟทั้งหมด</button></div>
 <p class="sub" style="margin-top:10px;font-size:.9em"><b>ถ้าสลับกัน</b> (สั่งเปิดแล้วดับ) แก้ <code>RELAY_ACTIVE_LOW</code> ใน meat_station.ino เป็น false แล้วอัปโหลดใหม่</p>
-<h3 style="margin-top:14px">ไฟ NIR / UV (ชุด Plus)</h3>
-<label>NIR <input type="range" id="rN" min="0" max="255" value="0"></label><br><label>UV &nbsp;&nbsp;<input type="range" id="rU" min="0" max="255" value="0"></label></div>
-
-<div class="card" style="padding:16px"><h3>สายพาน</h3>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><label>ระยะ mm <input id="iAdv" type="number" value="100" style="width:80px"></label><button class="btn go" id="bAdv">▶ ADV เดินหน้า</button><button class="btn ghost" data-c="STOP">⏹ STOP</button></div>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><label>ความเร็ว <input id="iSp" type="number" value="40" style="width:70px"></label><button class="btn ghost" id="bSp">ตั้ง SPEED</button></div>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><label>ระยะวัดจริง mm <input id="iMeas" type="number" value="100" style="width:80px"></label><button class="btn ghost" id="bCal">คำนวณ CAL</button></div>
-<p class="sub" style="font-size:.9em">สอบเทียบ: สั่ง ADV 100 → วัดระยะที่สายพานเดินจริง → ใส่ในช่อง “ระยะวัดจริง” → กดคำนวณ CAL (ค่าใหม่ = ค่าเดิม × 100 ÷ ระยะวัดจริง)</p>
-<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn go" data-c="RUN">RUN วงรอบเต็ม</button><button class="btn ghost" data-c="NEXT">NEXT</button><button class="btn ghost" data-c="AUTO 1">AUTO 1</button><button class="btn ghost" data-c="AUTO 0">AUTO 0</button></div></div>
 </div>
 
 <h3 style="margin-top:22px">รายการทดสอบ</h3>
@@ -87,7 +78,6 @@ $('tSim').onclick=()=>{sim=true;setState('โหมดจำลอง (ไม่
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
 $('bAdv').onclick=()=>send('ADV '+(+$('iAdv').value||0)); $('bSp').onclick=()=>send('SPEED '+(+$('iSp').value||40));
 $('bCal').onclick=()=>{const m=+$('iMeas').value, cp=window._cp; if(!cp||!m){add('กด STATUS ก่อน เพื่ออ่านค่า counts/mm เดิม','#d32f2f');return} const v=(cp*100/m); send('CAL '+v.toFixed(3))};
-$('rN').onchange=e=>send('LED NIR '+e.target.value); $('rU').onchange=e=>send('LED UV '+e.target.value);
 $('tSend').onclick=()=>{const v=$('tIn').value.trim(); if(v){send(v);$('tIn').value=''}}; $('tIn').onkeydown=e=>{if(e.key==='Enter')$('tSend').click()}; $('tClr').onclick=()=>{log.textContent=''};
 document.querySelectorAll('#tTab td').forEach(td=>td.style.padding='5px 6px');
 window.addEventListener('beforeunload',()=>{if(writer) try{writer.write('ALLOFF\n');writer.write('STOP\n')}catch(e){}});

@@ -50,21 +50,20 @@
 | 44 | plus | เซนเซอร์ | MLX90614 (GY-906) วัดอุณหภูมิผิว |  | 1 | 350 | 350 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=MLX90614%20GY-906) · [Lazada](https://www.lazada.co.th/catalog/?q=MLX90614%20GY-906) |
 | 45 | plus | เซนเซอร์ | MQ-137 เซนเซอร์ NH3 (โมดูล) — ทดลอง | ต้อง calibrate เอง | 1 | 200 | 200 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=MQ137%20module) · [Lazada](https://www.lazada.co.th/catalog/?q=MQ137%20module) |
 | 46 | plus | แสง | LED IR 850 nm + UV 365 nm (แท่ง/สตริป) | แถวสอง | 2 | 80 | 160 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=LED%20850nm%20365nm%20strip) · [Lazada](https://www.lazada.co.th/catalog/?q=LED%20850nm%20365nm%20strip) |
-| 47 | plus | แสง | โมดูล MOSFET สวิตช์ LED (NIR, UV) | 2 ช่อง | 2 | 25 | 50 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=MOSFET%20module%20PWM) · [Lazada](https://www.lazada.co.th/catalog/?q=MOSFET%20module%20PWM) |
-| 48 | plus | แสง | รางอะลูมิเนียม LED 17×7 เพิ่ม | 2 ตัว (แถว NIR/UV) | 2 | 40 | 80 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=aluminium%20LED%20channel%2017x7) · [Lazada](https://www.lazada.co.th/catalog/?q=aluminium%20LED%20channel%2017x7) |
-| 49 | plus | อ้างอิงสี | ฟิล์มกะหล่ำม่วง (จากโครงงาน IS) — ช่องวางฟิล์ม | ทำเอง — โฟลเดอร์ cabbage-freshness-film | 1 | 0 | 0 | มีแล้ว/ทำเอง | — |
-| 50 | sort | คัดแยก | เซอร์โว MG996R | 2 ตัว (ใช้ได้กับ COMPACT=False เท่านั้น) | 2 | 170 | 340 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=MG996R%20servo) · [Lazada](https://www.lazada.co.th/catalog/?q=MG996R%20servo) |
-| 51 | sort | คัดแยก | บัค XL4015 (12→6 V) สำหรับเซอร์โว |  | 1 | 70 | 70 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=XL4015%20buck) · [Lazada](https://www.lazada.co.th/catalog/?q=XL4015%20buck) |
-| 52 | sort | คัดแยก | อะคริลิกรางลาด + ถังรับ + ขายึด (พิมพ์) | ประมาณ | 1 | 450 | 450 | ซื้อ (ราคาประมาณ) | — |
+| 47 | plus | แสง | รางอะลูมิเนียม LED 17×7 เพิ่ม | 2 ตัว (แถว NIR/UV) | 2 | 40 | 80 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=aluminium%20LED%20channel%2017x7) · [Lazada](https://www.lazada.co.th/catalog/?q=aluminium%20LED%20channel%2017x7) |
+| 48 | plus | อ้างอิงสี | ฟิล์มกะหล่ำม่วง (จากโครงงาน IS) — ช่องวางฟิล์ม | ทำเอง — โฟลเดอร์ cabbage-freshness-film | 1 | 0 | 0 | มีแล้ว/ทำเอง | — |
+| 49 | sort | คัดแยก | เซอร์โว MG996R | 2 ตัว (ใช้ได้กับ COMPACT=False เท่านั้น) | 2 | 170 | 340 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=MG996R%20servo) · [Lazada](https://www.lazada.co.th/catalog/?q=MG996R%20servo) |
+| 50 | sort | คัดแยก | บัค XL4015 (12→6 V) สำหรับเซอร์โว |  | 1 | 70 | 70 | ซื้อ (ราคาประมาณ) | [Shopee](https://shopee.co.th/search?keyword=XL4015%20buck) · [Lazada](https://www.lazada.co.th/catalog/?q=XL4015%20buck) |
+| 51 | sort | คัดแยก | อะคริลิกรางลาด + ถังรับ + ขายึด (พิมพ์) | ประมาณ | 1 | 450 | 450 | ซื้อ (ราคาประมาณ) | — |
 
 ## สรุปงบ (ประมาณ)
 
 - **พื้นฐาน (กล้อง RGB + สายพาน + ควบคุม):** ≈ 5,600 บาท
-- **Plus (NIR/UV + AS7341 + อุณหภูมิ + แก๊ส + ช่องฟิล์มสี):** ≈ 1,290 บาท
+- **Plus (NIR/UV + AS7341 + อุณหภูมิ + แก๊ส + ช่องฟิล์มสี):** ≈ 1,240 บาท
 - **เสริม: โมดูลคัดแยก (SORT=True):** ≈ 860 บาท
 
 - **ถ้าคัตเตอร์/ตะไบ/ดอกสว่านมีอยู่แล้ว (250): พื้นฐาน ≈ 5,350 บาท**
 
-- **รวมพื้นฐาน + Plus ≈ 6,890 บาท** (เป้า 4,500–6,000) · พื้นฐานอย่างเดียว ≈ 5,600 บาท
+- **รวมพื้นฐาน + Plus ≈ 6,840 บาท** (เป้า 4,500–6,000) · พื้นฐานอย่างเดียว ≈ 5,600 บาท
 - ตัวแปรที่ขยับงบมากสุด: สายพานทำตามสั่ง, ราคาอะคริลิก/ค่าตัดเลเซอร์, โปรไฟล์ 2020 — ต้องขอใบเสนอราคา
 - ไม่รวม: โน้ตบุ๊ก, เครื่องพิมพ์ 3D, ค่าส่ง, เครื่องมือ

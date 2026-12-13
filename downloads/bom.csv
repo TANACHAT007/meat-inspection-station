@@ -45,9 +45,8 @@
 44,plus,เซนเซอร์,MLX90614 (GY-906) วัดอุณหภูมิผิว,,1,350,350,buy,https://shopee.co.th/search?keyword=MLX90614%20GY-906,https://www.lazada.co.th/catalog/?q=MLX90614%20GY-906,
 45,plus,เซนเซอร์,MQ-137 เซนเซอร์ NH3 (โมดูล) — ทดลอง,ต้อง calibrate เอง,1,200,200,buy,https://shopee.co.th/search?keyword=MQ137%20module,https://www.lazada.co.th/catalog/?q=MQ137%20module,
 46,plus,แสง,LED IR 850 nm + UV 365 nm (แท่ง/สตริป),แถวสอง,2,80,160,buy,https://shopee.co.th/search?keyword=LED%20850nm%20365nm%20strip,https://www.lazada.co.th/catalog/?q=LED%20850nm%20365nm%20strip,
-47,plus,แสง,"โมดูล MOSFET สวิตช์ LED (NIR, UV)",2 ช่อง,2,25,50,buy,https://shopee.co.th/search?keyword=MOSFET%20module%20PWM,https://www.lazada.co.th/catalog/?q=MOSFET%20module%20PWM,
-48,plus,แสง,รางอะลูมิเนียม LED 17×7 เพิ่ม,2 ตัว (แถว NIR/UV),2,40,80,buy,https://shopee.co.th/search?keyword=aluminium%20LED%20channel%2017x7,https://www.lazada.co.th/catalog/?q=aluminium%20LED%20channel%2017x7,
-49,plus,อ้างอิงสี,ฟิล์มกะหล่ำม่วง (จากโครงงาน IS) — ช่องวางฟิล์ม,ทำเอง,1,0,0,have,,,โฟลเดอร์ cabbage-freshness-film
-50,sort,คัดแยก,เซอร์โว MG996R,2 ตัว (ใช้ได้กับ COMPACT=False เท่านั้น),2,170,340,buy,https://shopee.co.th/search?keyword=MG996R%20servo,https://www.lazada.co.th/catalog/?q=MG996R%20servo,
-51,sort,คัดแยก,บัค XL4015 (12→6 V) สำหรับเซอร์โว,,1,70,70,buy,https://shopee.co.th/search?keyword=XL4015%20buck,https://www.lazada.co.th/catalog/?q=XL4015%20buck,
-52,sort,คัดแยก,อะคริลิกรางลาด + ถังรับ + ขายึด (พิมพ์),ประมาณ,1,450,450,buy,,,
+47,plus,แสง,รางอะลูมิเนียม LED 17×7 เพิ่ม,2 ตัว (แถว NIR/UV),2,40,80,buy,https://shopee.co.th/search?keyword=aluminium%20LED%20channel%2017x7,https://www.lazada.co.th/catalog/?q=aluminium%20LED%20channel%2017x7,
+48,plus,อ้างอิงสี,ฟิล์มกะหล่ำม่วง (จากโครงงาน IS) — ช่องวางฟิล์ม,ทำเอง,1,0,0,have,,,โฟลเดอร์ cabbage-freshness-film
+49,sort,คัดแยก,เซอร์โว MG996R,2 ตัว (ใช้ได้กับ COMPACT=False เท่านั้น),2,170,340,buy,https://shopee.co.th/search?keyword=MG996R%20servo,https://www.lazada.co.th/catalog/?q=MG996R%20servo,
+50,sort,คัดแยก,บัค XL4015 (12→6 V) สำหรับเซอร์โว,,1,70,70,buy,https://shopee.co.th/search?keyword=XL4015%20buck,https://www.lazada.co.th/catalog/?q=XL4015%20buck,
+51,sort,คัดแยก,อะคริลิกรางลาด + ถังรับ + ขายึด (พิมพ์),ประมาณ,1,450,450,buy,,,

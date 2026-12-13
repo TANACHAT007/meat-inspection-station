@@ -88,7 +88,7 @@ page('how.html', 'หลักการทำงาน', '''
 <tr><th>ขา</th><th>ใช้ทำ</th><th>หมายเหตุ</th></tr>
 <tr><td>26 / 27</td><td>BTS7960 RPWM / LPWM</td><td>PWM 20 kHz</td></tr><tr><td>13 / 14</td><td>Encoder A / B</td><td>จ่ายไฟ encoder 3.3 V</td></tr>
 <tr><td>34</td><td>โฟโต้เซนเซอร์</td><td>NPN + pull-up 10k</td></tr><tr><td>32</td><td>ปุ่ม START</td><td>ต่อลง GND</td></tr><tr><td>33</td><td>ESTOP_OK</td><td>อ่านราง 12 V ผ่านตัวแบ่งแรงดัน</td></tr>
-<tr><td>16</td><td>รีเลย์ 1 ช่อง ไฟขาว</td><td>เปิด/ปิดเท่านั้น (active-LOW)</td></tr><tr><td>17 / 18</td><td>MOSFET ไฟ NIR / UV (ชุด Plus)</td><td>PWM 5 kHz</td></tr><tr><td>21 / 22</td><td>I²C: AS7341 + MLX90614</td><td></td></tr><tr><td>35</td><td>MQ-137 (AO)</td><td>ต้องมีตัวแบ่ง 10k/20k</td></tr></table></div>
+<tr><td>16</td><td>รีเลย์ 1 ช่อง ไฟขาว</td><td>เปิด/ปิดเท่านั้น (active-LOW)</td></tr><tr><td>21 / 22</td><td>I²C: AS7341 + MLX90614</td><td></td></tr><tr><td>35</td><td>MQ-137 (AO)</td><td>ต้องมีตัวแบ่ง 10k/20k</td></tr></table></div>
 <p class="sub" style="margin-top:14px">E-stop ตัดไฟ 12 V แบบฮาร์ดแวร์เท่านั้น ไม่ใช่ฟังก์ชันความปลอดภัยที่รับรอง ไฟบ้านอยู่ในกล่อง A เท่านั้น ให้ช่างไฟตรวจ</p>
 <div class="note ok"><b>สถานะซอฟต์แวร์</b> firmware คอมไพล์ผ่านบน ESP32 core 3.3.12 (ใช้แฟลช 26%) และโปรแกรม Python ผ่าน unit test 5 ข้อบนภาพสังเคราะห์ <b>ยังไม่ได้ทดสอบกับฮาร์ดแวร์จริง</b></div></div></section>''', 'หลักการทำงานของสถานีตรวจเนื้อ')
 
@@ -236,13 +236,13 @@ page('assembly.html', 'คู่มือประกอบ — สถานี�
 sheets = [('01_power', 'หน้า 1 ไฟเข้าเครื่องและไฟ 12 V', 'ช่องรับไฟ C14 → แหล่งจ่าย 12 V → ปุ่มหยุดฉุกเฉิน → บัค 5 V · ไฟบ้านต้องให้ครูหรือช่างไฟตรวจก่อนเสียบปลั๊ก'),
           ('02_motor', 'หน้า 2 มอเตอร์และตัวขับ BTS7960', 'ESP32 สั่ง PWM เข้า BTS7960 ขับมอเตอร์ JGY370 และอ่านเอนโค้ดเดอร์ (ใช้ 3.3 V เท่านั้น)'),
           ('03_inputs', 'หน้า 3 เซนเซอร์ตรวจถาด ปุ่ม START และ ESTOP_OK', 'ตัวแบ่งแรงดัน 100 kΩ / 33 kΩ ทำให้ขา GPIO33 ได้ ≈ 3.0 V ไม่เกินพิกัด'),
-          ('04_lights', 'หน้า 4 ไฟ LED: ไฟขาวผ่านรีเลย์ · NIR/UV ผ่าน MOSFET', 'ไฟขาวชุดหลักเปิด/ปิดด้วยรีเลย์ 1 ช่อง · NIR/UV เป็นชุด Plus'),
+          ('04_lights', 'หน้า 4 ไฟ LED ขาวผ่านรีเลย์ 1 ช่อง', 'เปิด/ปิดด้วยรีเลย์ ขา GPIO16'),
           ('05_sensors', 'หน้า 5 เซนเซอร์ I²C แก๊ส และบัซเซอร์', 'AS7341 + MLX90614 ใช้ SDA/SCL ร่วมกัน · MQ-137 ผ่านตัวแบ่งแรงดัน')]
 cards = ''.join(f'<div class="card" style="margin:0 0 20px"><a href="img/wiring/{k}.jpg"><img src="img/wiring/{k}.jpg" alt="{E(t)}" loading="lazy" style="width:100%;height:auto;max-height:none;object-fit:contain;aspect-ratio:auto"></a><div class="b"><h3>{E(t)}</h3><p>{E(d)}</p></div></div>' for k, t, d in sheets)
 page('wiring.html', 'ภาพต่อวงจร — สถานีตรวจเนื้อ', f'''
 <section style="padding-top:30px"><div class="wrap"><h2>ภาพต่อวงจร</h2>
 <p class="sub">ภาพแบบบอร์ดจริง สายสี และเลขกำกับสาย 5 หน้า จาก firmware (ขา GPIO ตาม <code>08_firmware/README.md</code>)</p>
-<div class="note" style="margin-bottom:18px"><b>ข้อควรระวัง</b> ร่างจาก firmware <b>ยังไม่ผ่านการตรวจโดยช่างไฟ</b> ห้ามต่อไฟบ้านจนกว่าครูตรวจ · สีสายและชื่อขาของมอเตอร์ โมดูล MOSFET AS7341 MQ-137 และ PSU เป็นค่าทั่วไป ต้องเทียบกับป้ายบนของจริงก่อนต่อ · ยังไม่ได้ทดสอบกับของจริง</div>
+<div class="note" style="margin-bottom:18px"><b>ข้อควรระวัง</b> ร่างจาก firmware <b>ยังไม่ผ่านการตรวจโดยช่างไฟ</b> ห้ามต่อไฟบ้านจนกว่าครูตรวจ · สีสายและชื่อขาของมอเตอร์ AS7341 MQ-137 และ PSU เป็นค่าทั่วไป ต้องเทียบกับป้ายบนของจริงก่อนต่อ · ยังไม่ได้ทดสอบกับของจริง</div>
 <div class="row" style="margin-bottom:18px"><a class="btn go" href="downloads/wiring_diagrams.pdf">⬇ ภาพต่อวงจร (PDF 5 หน้า)</a><a class="btn ghost" href="downloads/wire_list.md">⬇ รายการสาย (wire list)</a></div>
 {cards}</div></section>''', 'ภาพต่อวงจรสถานีตรวจคุณภาพเนื้อ 5 หน้า พร้อมรายการสาย')
 
@@ -269,15 +269,6 @@ TEST = r"""
 <p style="margin:4px 0 10px">เปิด/ปิดเท่านั้น หรี่ไม่ได้ · ได้ยินเสียง “แกร๊ก” ที่รีเลย์ และไฟ LED ติด/ดับ</p>
 <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn go" data-c="LED W 255">💡 เปิดไฟขาว</button><button class="btn ghost" data-c="LED W 0">ปิดไฟขาว</button><button class="btn ghost" data-c="ALLOFF">ปิดไฟทั้งหมด</button></div>
 <p class="sub" style="margin-top:10px;font-size:.9em"><b>ถ้าสลับกัน</b> (สั่งเปิดแล้วดับ) แก้ <code>RELAY_ACTIVE_LOW</code> ใน meat_station.ino เป็น false แล้วอัปโหลดใหม่</p>
-<h3 style="margin-top:14px">ไฟ NIR / UV (ชุด Plus)</h3>
-<label>NIR <input type="range" id="rN" min="0" max="255" value="0"></label><br><label>UV &nbsp;&nbsp;<input type="range" id="rU" min="0" max="255" value="0"></label></div>
-
-<div class="card" style="padding:16px"><h3>สายพาน</h3>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><label>ระยะ mm <input id="iAdv" type="number" value="100" style="width:80px"></label><button class="btn go" id="bAdv">▶ ADV เดินหน้า</button><button class="btn ghost" data-c="STOP">⏹ STOP</button></div>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><label>ความเร็ว <input id="iSp" type="number" value="40" style="width:70px"></label><button class="btn ghost" id="bSp">ตั้ง SPEED</button></div>
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><label>ระยะวัดจริง mm <input id="iMeas" type="number" value="100" style="width:80px"></label><button class="btn ghost" id="bCal">คำนวณ CAL</button></div>
-<p class="sub" style="font-size:.9em">สอบเทียบ: สั่ง ADV 100 → วัดระยะที่สายพานเดินจริง → ใส่ในช่อง “ระยะวัดจริง” → กดคำนวณ CAL (ค่าใหม่ = ค่าเดิม × 100 ÷ ระยะวัดจริง)</p>
-<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn go" data-c="RUN">RUN วงรอบเต็ม</button><button class="btn ghost" data-c="NEXT">NEXT</button><button class="btn ghost" data-c="AUTO 1">AUTO 1</button><button class="btn ghost" data-c="AUTO 0">AUTO 0</button></div></div>
 </div>
 
 <h3 style="margin-top:22px">รายการทดสอบ</h3>
@@ -330,7 +321,6 @@ $('tSim').onclick=()=>{sim=true;setState('โหมดจำลอง (ไม่
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
 $('bAdv').onclick=()=>send('ADV '+(+$('iAdv').value||0)); $('bSp').onclick=()=>send('SPEED '+(+$('iSp').value||40));
 $('bCal').onclick=()=>{const m=+$('iMeas').value, cp=window._cp; if(!cp||!m){add('กด STATUS ก่อน เพื่ออ่านค่า counts/mm เดิม','#d32f2f');return} const v=(cp*100/m); send('CAL '+v.toFixed(3))};
-$('rN').onchange=e=>send('LED NIR '+e.target.value); $('rU').onchange=e=>send('LED UV '+e.target.value);
 $('tSend').onclick=()=>{const v=$('tIn').value.trim(); if(v){send(v);$('tIn').value=''}}; $('tIn').onkeydown=e=>{if(e.key==='Enter')$('tSend').click()}; $('tClr').onclick=()=>{log.textContent=''};
 document.querySelectorAll('#tTab td').forEach(td=>td.style.padding='5px 6px');
 window.addEventListener('beforeunload',()=>{if(writer) try{writer.write('ALLOFF\n');writer.write('STOP\n')}catch(e){}});
