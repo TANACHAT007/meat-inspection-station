@@ -191,7 +191,7 @@ static void handleCommand(String cmd) {
   else if (up == "NEXT") { if (state == S_AT_CAM) { allLedOff(); setState(S_TO_SEN); startMove(D_SEN); } }
   else if (up.startsWith("AUTO ")) { auto_mode = a1.toInt() != 0; printStatus(); }
   else if (up.startsWith("CAL ")) { float m = a1.toFloat(); if (m > 5 && m < 2000 && last_adv_mm > 5) { k_full = constrain(k_full * m / last_adv_mm, 5.0f, 400.0f); prefs.putFloat("kfull", k_full); } printStatus(); }   // CAL <measured mm of the last ADV>
-  else if (up == "PINS") { Serial.printf("{\"ev\":\"pins\",\"estop_ok_mv\":%d,\"estop_ok_digital\":%d,\"ir\":%d,\"start\":%d}\n", (int)analogReadMilliVolts(PIN_ESTOP_OK), digitalRead(PIN_ESTOP_OK), digitalRead(PIN_IR), digitalRead(PIN_START)); }
+  else if (up == "PINS") { int mv = (int)analogReadMilliVolts(PIN_ESTOP_OK); pinMode(PIN_ESTOP_OK, INPUT); Serial.printf("{\"ev\":\"pins\",\"estop_ok_mv\":%d,\"estop_ok_digital\":%d,\"ir\":%d,\"start\":%d}\n", mv, digitalRead(PIN_ESTOP_OK), digitalRead(PIN_IR), digitalRead(PIN_START)); }
   else { Serial.println("{\"ev\":\"error\",\"msg\":\"unknown command\"}"); }
 }
 
