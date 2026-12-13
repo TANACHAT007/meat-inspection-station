@@ -88,7 +88,7 @@ page('how.html', 'หลักการทำงาน', '''
 <tr><th>ขา</th><th>ใช้ทำ</th><th>หมายเหตุ</th></tr>
 <tr><td>26 / 27</td><td>BTS7960 RPWM / LPWM</td><td>PWM 20 kHz</td></tr><tr><td>13 / 14</td><td>Encoder A / B</td><td>จ่ายไฟ encoder 3.3 V</td></tr>
 <tr><td>34</td><td>โฟโต้เซนเซอร์</td><td>NPN + pull-up 10k</td></tr><tr><td>32</td><td>ปุ่ม START</td><td>ต่อลง GND</td></tr><tr><td>33</td><td>ESTOP_OK</td><td>อ่านราง 12 V ผ่านตัวแบ่งแรงดัน</td></tr>
-<tr><td>16 / 17 / 18</td><td>MOSFET ไฟ ขาว / NIR / UV</td><td>PWM 5 kHz</td></tr><tr><td>21 / 22</td><td>I²C: AS7341 + MLX90614</td><td></td></tr><tr><td>35</td><td>MQ-137 (AO)</td><td>ต้องมีตัวแบ่ง 10k/20k</td></tr></table></div>
+<tr><td>16</td><td>รีเลย์ 1 ช่อง ไฟขาว</td><td>เปิด/ปิดเท่านั้น (active-LOW)</td></tr><tr><td>17 / 18</td><td>MOSFET ไฟ NIR / UV (ชุด Plus)</td><td>PWM 5 kHz</td></tr><tr><td>21 / 22</td><td>I²C: AS7341 + MLX90614</td><td></td></tr><tr><td>35</td><td>MQ-137 (AO)</td><td>ต้องมีตัวแบ่ง 10k/20k</td></tr></table></div>
 <p class="sub" style="margin-top:14px">E-stop ตัดไฟ 12 V แบบฮาร์ดแวร์เท่านั้น ไม่ใช่ฟังก์ชันความปลอดภัยที่รับรอง ไฟบ้านอยู่ในกล่อง A เท่านั้น ให้ช่างไฟตรวจ</p>
 <div class="note ok"><b>สถานะซอฟต์แวร์</b> firmware คอมไพล์ผ่านบน ESP32 core 3.3.12 (ใช้แฟลช 26%) และโปรแกรม Python ผ่าน unit test 5 ข้อบนภาพสังเคราะห์ <b>ยังไม่ได้ทดสอบกับฮาร์ดแวร์จริง</b></div></div></section>''', 'หลักการทำงานของสถานีตรวจเนื้อ')
 
@@ -236,7 +236,7 @@ page('assembly.html', 'คู่มือประกอบ — สถานี�
 sheets = [('01_power', 'หน้า 1 ไฟเข้าเครื่องและไฟ 12 V', 'ช่องรับไฟ C14 → แหล่งจ่าย 12 V → ปุ่มหยุดฉุกเฉิน → บัค 5 V · ไฟบ้านต้องให้ครูหรือช่างไฟตรวจก่อนเสียบปลั๊ก'),
           ('02_motor', 'หน้า 2 มอเตอร์และตัวขับ BTS7960', 'ESP32 สั่ง PWM เข้า BTS7960 ขับมอเตอร์ JGY370 และอ่านเอนโค้ดเดอร์ (ใช้ 3.3 V เท่านั้น)'),
           ('03_inputs', 'หน้า 3 เซนเซอร์ตรวจถาด ปุ่ม START และ ESTOP_OK', 'ตัวแบ่งแรงดัน 100 kΩ / 33 kΩ ทำให้ขา GPIO33 ได้ ≈ 3.0 V ไม่เกินพิกัด'),
-          ('04_lights', 'หน้า 4 ไฟ LED ผ่านโมดูล MOSFET', 'ไฟขาวชุดหลัก · NIR/UV เป็นชุด Plus'),
+          ('04_lights', 'หน้า 4 ไฟ LED: ไฟขาวผ่านรีเลย์ · NIR/UV ผ่าน MOSFET', 'ไฟขาวชุดหลักเปิด/ปิดด้วยรีเลย์ 1 ช่อง · NIR/UV เป็นชุด Plus'),
           ('05_sensors', 'หน้า 5 เซนเซอร์ I²C แก๊ส และบัซเซอร์', 'AS7341 + MLX90614 ใช้ SDA/SCL ร่วมกัน · MQ-137 ผ่านตัวแบ่งแรงดัน')]
 cards = ''.join(f'<div class="card" style="margin:0 0 20px"><a href="img/wiring/{k}.jpg"><img src="img/wiring/{k}.jpg" alt="{E(t)}" loading="lazy" style="width:100%;height:auto;max-height:none;object-fit:contain;aspect-ratio:auto"></a><div class="b"><h3>{E(t)}</h3><p>{E(d)}</p></div></div>' for k, t, d in sheets)
 page('wiring.html', 'ภาพต่อวงจร — สถานีตรวจเนื้อ', f'''

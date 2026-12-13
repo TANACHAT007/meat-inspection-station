@@ -5,7 +5,7 @@
 //   FEED (belt runs slowly) → IR sees the tray → advance D_CAM → AT_CAM (host captures the images) → advance D_SEN → AT_SEN (read AS7341 / MLX90614 / MQ-137)
 //   → advance D_CLEAR (tray leaves the tunnel) → FEED
 // Host protocol: 115200 baud, one command per line, one JSON object per line back.  See ../README.md.
-// Safety: the E-stop cuts the 12 V rail (Cytron driver + servo buck + LED); GPIO ESTOP_OK reads the 12 V rail through an optocoupler/divider:
+// Safety: the E-stop cuts the 12 V rail (BTS7960 driver + servo buck + LED); GPIO ESTOP_OK reads the 12 V rail through an optocoupler/divider:
 // LOW = power cut → the motor command is zeroed here as well and the station stays in ESTOP until the START button is pressed with power back.
 // NOT a certified safety function — the E-stop is a hardware power cut only.
 #include <Arduino.h>
@@ -25,7 +25,8 @@ static const int PIN_ENC_B = 14;     // motor Hall encoder B
 static const int PIN_IR = 34;        // E18-D80NK open-collector output + 10 k pull-up to 3V3 (input-only pin), LOW = object present
 static const int PIN_START = 32;     // START button to GND (internal pull-up)
 static const int PIN_ESTOP_OK = 33;  // HIGH = 12 V present (E-stop released), through optocoupler or 100k/47k divider
-static const int PIN_LED_W = 16;     // MOSFET gate: white 5000 K COB
+static const int PIN_LED_W = 16;     // single-channel RELAY module IN: white COB 12 V (on/off only, no dimming)
+static const bool RELAY_ACTIVE_LOW = true;  // most 1-ch relay modules pull in when IN = LOW. Set false if yours turns on with HIGH
 static const int PIN_LED_NIR = 17;   // MOSFET gate: NIR 850 nm bars
 static const int PIN_LED_UV = 18;    // MOSFET gate: UV 365 nm bars
 static const int PIN_BUZZER = 19;
@@ -165,13 +166,14 @@ static void beep(int ms) { digitalWrite(PIN_BUZZER, HIGH); delay(ms); digitalWri
 static bool irActive() { return digitalRead(PIN_IR) == LOW; }
 static bool powerOk() { return digitalRead(PIN_ESTOP_OK) == HIGH; }
 
+static void relayWrite(bool on) { digitalWrite(PIN_LED_W, (on != RELAY_ACTIVE_LOW) ? HIGH : LOW); }
 static void setLed(const String &ch, int v) {
   v = constrain(v, 0, 255);
-  if (ch == "W") ledcWrite(PIN_LED_W, v);
+  if (ch == "W") relayWrite(v > 0);
   else if (ch == "NIR") ledcWrite(PIN_LED_NIR, v);
   else if (ch == "UV") ledcWrite(PIN_LED_UV, v);
 }
-static void allLedOff() { ledcWrite(PIN_LED_W, 0); ledcWrite(PIN_LED_NIR, 0); ledcWrite(PIN_LED_UV, 0); }
+static void allLedOff() { relayWrite(false); ledcWrite(PIN_LED_NIR, 0); ledcWrite(PIN_LED_UV, 0); }
 
 static void readSensors() {
   float to = NAN, ta = NAN;
@@ -245,7 +247,8 @@ void setup() {
   motorEnable(false);
   pinMode(PIN_IR, INPUT); pinMode(PIN_START, INPUT_PULLUP); pinMode(PIN_ESTOP_OK, INPUT);
   pinMode(PIN_BUZZER, OUTPUT);
-  ledcAttach(PIN_LED_W, 5000, 8); ledcAttach(PIN_LED_NIR, 5000, 8); ledcAttach(PIN_LED_UV, 5000, 8);
+  digitalWrite(PIN_LED_W, RELAY_ACTIVE_LOW ? HIGH : LOW); pinMode(PIN_LED_W, OUTPUT);   // relay OFF before anything else
+  ledcAttach(PIN_LED_NIR, 5000, 8); ledcAttach(PIN_LED_UV, 5000, 8);
   allLedOff();
   analogReadResolution(12);
   Wire.begin(PIN_SDA, PIN_SCL);
