@@ -2,7 +2,7 @@
 import csv, html, json, os
 H = os.path.dirname(os.path.abspath(__file__))
 E = html.escape
-NAV = [('index.html', 'เครื่อง'), ('model.html', 'โมเดล 3 มิติ'), ('sim.html', 'จำลองการทำงาน'), ('how.html', 'การทำงาน'), ('build.html', 'สร้างเอง'), ('assembly.html', 'ประกอบ'), ('wiring.html', 'วงจร'), ('test.html', 'ทดสอบโปรแกรม'), ('learn.html', 'งานวิจัย'), ('judges.html', 'สำหรับกรรมการ')]
+NAV = [('index.html', 'เครื่อง'), ('model.html', 'โมเดล 3 มิติ'), ('sim.html', 'จำลองการทำงาน'), ('how.html', 'การทำงาน'), ('build.html', 'สร้างเอง'), ('assembly.html', 'ประกอบ'), ('wiring.html', 'วงจร'), ('test.html', 'ทดสอบไฟ'), ('learn.html', 'งานวิจัย'), ('judges.html', 'สำหรับกรรมการ')]
 def page(fn, title, body, desc='', extra_head='', script=''):
     links = ''.join(f'<a href="{h}">{t}</a>' for h, t in NAV)
     out = f'''<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -247,84 +247,51 @@ page('wiring.html', 'ภาพต่อวงจร — สถานีตรว
 {cards}</div></section>''', 'ภาพต่อวงจรสถานีตรวจคุณภาพเนื้อ 5 หน้า พร้อมรายการสาย')
 
 # ---------------------------------------------------------------- firmware test page
-
 TEST = r"""
-<section style="padding-top:30px"><div class="wrap"><h2>ทดสอบโปรแกรม (ESP32)</h2>
-<p class="sub">ต่อ ESP32 ด้วยสาย USB แล้วสั่งงานจากหน้านี้ผ่าน Web Serial · ใช้ได้กับ Chrome / Edge บนคอมพิวเตอร์ (ต้องเปิดผ่าน https) · ไม่มีบอร์ดก็กด “โหมดจำลอง” เพื่อลองหน้าตาได้</p>
-<div class="note" style="margin-bottom:16px"><b>ก่อนเริ่ม</b> ปิด Serial Monitor ของ Arduino IDE และโปรแกรม <code>run.py</code> ก่อน (พอร์ตเปิดได้ทีละโปรแกรม) · ทดสอบสายพานโดยยกสายพานให้ลอยหรือถอดสายพานออกก่อนครั้งแรก · ห้ามต่อไฟบ้านจนกว่าครูตรวจ</div>
-<div class="row" style="margin-bottom:14px;gap:10px;flex-wrap:wrap">
-<button class="btn go" id="tConn">🔌 เชื่อมต่อ ESP32</button><button class="btn ghost" id="tSim">🧪 โหมดจำลอง</button><button class="btn ghost" id="tDisc" disabled>ตัดการเชื่อมต่อ</button>
-<span id="tState" class="chip">ยังไม่เชื่อมต่อ</span></div>
-<div id="tNo" class="note" style="display:none;margin-bottom:14px;border-color:#d32f2f"><b>เบราว์เซอร์นี้ไม่รองรับ Web Serial</b> ใช้ Chrome หรือ Edge บนคอมพิวเตอร์ (มือถือ/Safari/Firefox ใช้ไม่ได้) — ยังใช้ “โหมดจำลอง” ได้</div>
-
-<div class="grid">
-<div class="card" style="padding:16px"><h3>สถานะเครื่อง</h3>
-<table id="tTab" style="width:100%;border-collapse:collapse;font-size:.95em">
-<tr><td>สถานะ</td><td id="s_state">–</td></tr><tr><td>ไฟ 12 V (E-stop)</td><td id="s_pw">–</td></tr><tr><td>เซนเซอร์ถาด (IR)</td><td id="s_ir">–</td></tr>
-<tr><td>สายพานเคลื่อนที่</td><td id="s_mv">–</td></tr><tr><td>ความเร็ว (mm/s)</td><td id="s_sp">–</td></tr><tr><td>counts/mm</td><td id="s_cp">–</td></tr>
-<tr><td>AS7341 / MLX90614</td><td id="s_i2c">–</td></tr><tr><td>อุณหภูมิผิว / อากาศ</td><td id="s_t">–</td></tr><tr><td>MQ-137 (ดิบ)</td><td id="s_mq">–</td></tr><tr><td>เอนโค้ดเดอร์</td><td id="s_enc">–</td></tr></table>
-<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-c="PING">PING</button><button class="btn ghost" data-c="STATUS">STATUS</button><button class="btn ghost" data-c="READ">READ เซนเซอร์</button><button class="btn ghost" data-c="ENC">ENC</button></div></div>
-
-<div class="card" style="padding:16px"><h3>ไฟขาว (รีเลย์ GPIO16)</h3>
-<p style="margin:4px 0 10px">เปิด/ปิดเท่านั้น หรี่ไม่ได้ · ได้ยินเสียง “แกร๊ก” ที่รีเลย์ และไฟ LED ติด/ดับ</p>
-<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn go" data-c="LED W 255">💡 เปิดไฟขาว</button><button class="btn ghost" data-c="LED W 0">ปิดไฟขาว</button><button class="btn ghost" data-c="ALLOFF">ปิดไฟทั้งหมด</button></div>
-<p class="sub" style="margin-top:10px;font-size:.9em"><b>ถ้าสลับกัน</b> (สั่งเปิดแล้วดับ) แก้ <code>RELAY_ACTIVE_LOW</code> ใน meat_station.ino เป็น false แล้วอัปโหลดใหม่</p>
-</div>
-
-<h3 style="margin-top:22px">รายการทดสอบ</h3>
-<div class="card" style="padding:16px"><ol id="tChk" style="line-height:2;margin:0;padding-left:22px">
-<li><label><input type="checkbox"> เชื่อมต่อแล้วกด PING ได้ pong กลับมา</label></li>
-<li><label><input type="checkbox"> STATUS: ไฟ 12 V = ใช่ เมื่อปล่อยปุ่ม E-stop และ = ไม่ เมื่อกดปุ่ม</label></li>
-<li><label><input type="checkbox"> เอามือบังเซนเซอร์ถาด: IR เปลี่ยนเป็น “มีถาด”</label></li>
-<li><label><input type="checkbox"> เปิด/ปิดไฟขาว: รีเลย์แกร๊ก ไฟติด/ดับตรงกับปุ่ม</label></li>
-<li><label><input type="checkbox"> ADV 100: สายพานเดินไปข้างหน้า แล้วหยุดเอง · STOP หยุดได้ทันที</label></li>
-<li><label><input type="checkbox"> ENC: ค่า count เพิ่มขึ้นหลังสั่ง ADV (เอนโค้ดเดอร์ทำงาน)</label></li>
-<li><label><input type="checkbox"> สอบเทียบ CAL แล้ว ADV 100 เดินจริง ≈ 100 มม.</label></li>
-<li><label><input type="checkbox"> READ: ได้ค่าอุณหภูมิ/สเปกตรัม (ถ้าติดตั้งชุด Plus)</label></li>
-<li><label><input type="checkbox"> กด E-stop ระหว่างเดิน: สายพานหยุดและไฟดับ</label></li>
-</ol></div>
-
-<h3 style="margin-top:22px">เทอร์มินัล</h3>
-<div class="card" style="padding:12px"><pre id="tLog" style="height:260px;overflow:auto;margin:0;font-size:.82em;white-space:pre-wrap"></pre>
-<div class="row" style="gap:8px;margin-top:8px"><input id="tIn" placeholder="พิมพ์คำสั่ง เช่น LED W 255 แล้วกด Enter" style="flex:1;min-width:0"><button class="btn go" id="tSend">ส่ง</button><button class="btn ghost" id="tClr">ล้าง</button></div></div>
-<p class="sub" style="margin-top:12px">คำสั่งทั้งหมดดูที่ <a href="downloads/firmware_README.md">README เฟิร์มแวร์</a> · ผลทดสอบหน้านี้ไม่ได้ยืนยันว่าเครื่องผ่านเกณฑ์ ใช้ตรวจว่าต่อสายถูกเท่านั้น</p>
+<section style="padding-top:30px"><div class="wrap" style="max-width:720px">
+<h2>ทดสอบไฟขาว</h2>
+<p class="sub">ต่อ ESP32 ด้วยสาย USB · ใช้ Chrome หรือ Edge บนคอมพิวเตอร์ · ปิด Arduino Serial Monitor ก่อน</p>
+<div id="tMsg" class="note" style="font-size:1.05em;margin:14px 0">ขั้นที่ 1: กด “เชื่อมต่อ” แล้วเลือกพอร์ต USB ของ ESP32</div>
+<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:18px">
+<button class="btn go" id="tConn" style="font-size:1.1em;padding:14px 22px">🔌 เชื่อมต่อ</button>
+<button class="btn ghost" id="tSim">โหมดจำลอง (ไม่มีบอร์ด)</button></div>
+<div class="row" style="gap:14px;margin-bottom:8px">
+<button class="btn go" id="tOn" style="flex:1;font-size:1.4em;padding:26px 10px">💡 เปิดไฟ</button>
+<button class="btn ghost" id="tOff" style="flex:1;font-size:1.4em;padding:26px 10px">ปิดไฟ</button></div>
+<p class="sub" id="tHint" style="margin-top:6px">ได้ยินเสียงแกร๊กที่รีเลย์ และไฟ LED ติด/ดับ · ถ้าสลับกัน (กดเปิดแล้วดับ) ให้แก้ RELAY_ACTIVE_LOW เป็น false ใน firmware</p>
+<details style="margin-top:26px"><summary style="cursor:pointer;font-weight:600">ขั้นสูง (สายพาน · พิมพ์คำสั่งเอง)</summary>
+<div style="margin-top:12px">
+<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn ghost" data-c="STATUS">STATUS</button><button class="btn ghost" data-c="PING">PING</button><button class="btn ghost" data-c="ENC">ENC</button>
+<label>ระยะ mm <input id="iAdv" type="number" value="100" style="width:80px"></label><button class="btn ghost" id="bAdv">ADV เดินหน้า</button><button class="btn ghost" data-c="STOP">STOP</button></div>
+<pre id="tLog" style="height:200px;overflow:auto;margin:0;font-size:.82em;white-space:pre-wrap"></pre>
+<div class="row" style="gap:8px;margin-top:8px"><input id="tIn" placeholder="พิมพ์คำสั่ง แล้วกด Enter" style="flex:1;min-width:0"><button class="btn ghost" id="tSend">ส่ง</button></div>
+</div></details>
 </div></section>
 <script>
 (()=>{
-const $=id=>document.getElementById(id); const log=$('tLog'); let port=null, writer=null, reader=null, sim=false, buf='', simTimer=null;
-const S={state:'IDLE',power_ok:1,ir:0,moving:0,speed:40,counts_per_mm:35.5,led:0};
-if(!('serial' in navigator)) $('tNo').style.display='block';
-function add(t,c){const d=document.createElement('div'); d.textContent=t; if(c) d.style.color=c; log.appendChild(d); log.scrollTop=log.scrollHeight; while(log.childNodes.length>600) log.removeChild(log.firstChild);}
-function setState(t,on){$('tState').textContent=t; $('tConn').disabled=on; $('tSim').disabled=on; $('tDisc').disabled=!on;}
-function handle(line){ add('← '+line,'#2e7d32'); let j; try{j=JSON.parse(line)}catch(e){return}
- if(j.ev==='status'){ $('s_state').textContent=j.state; $('s_pw').textContent=j.power_ok?'✅ มีไฟ':'⛔ ตัดไฟ (E-stop)'; $('s_ir').textContent=j.ir?'🟥 มีถาด':'ว่าง'; $('s_mv').textContent=j.moving?'กำลังเดิน':'หยุด'; $('s_sp').textContent=j.speed; $('s_cp').textContent=j.counts_per_mm; $('s_i2c').textContent=(j.as7341?'พบ':'ไม่พบ')+' / '+(j.mlx90614?'พบ':'ไม่พบ'); window._cp=j.counts_per_mm; }
- else if(j.ev==='state') $('s_state').textContent=j.state;
- else if(j.ev==='sensors'){ $('s_t').textContent=(j.t_obj==null?'–':j.t_obj)+' / '+(j.t_amb==null?'–':j.t_amb)+' °C'; $('s_mq').textContent=j.mq137_raw; }
- else if(j.ev==='enc') $('s_enc').textContent='count '+j.count+' · duty '+j.duty; }
-function feed(txt){buf+=txt; let i; while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim(); buf=buf.slice(i+1); if(l) handle(l);}}
-function simReply(c){const u=c.trim().toUpperCase(); const o=[]; const st=()=>o.push(JSON.stringify({ev:'status',state:S.state,id:0,moving:S.moving,ir:S.ir,power_ok:S.power_ok,counts_per_mm:S.counts_per_mm,speed:S.speed,d_cam:150,d_sen:300,d_clear:450,as7341:1,mlx90614:1,auto:1}));
- if(u==='PING') o.push('{"ev":"pong"}'); else if(u==='STATUS') st();
- else if(u.startsWith('LED ')){o.push('{"ev":"led_ok"}')} else if(u==='ALLOFF'){} else if(u.startsWith('ADV ')){S.moving=1;S.state='ADV';st();o.push('{"ev":"adv_start"}');setTimeout(()=>{S.moving=0;S.state='IDLE';feed(JSON.stringify({ev:'state',state:'IDLE',id:0})+'\n')},1500);}
- else if(u==='STOP'){S.moving=0;S.state='IDLE';st()} else if(u.startsWith('SPEED ')){S.speed=+u.split(' ')[1];st()} else if(u.startsWith('CAL ')){S.counts_per_mm=+u.split(' ')[1];st()}
- else if(u==='READ') o.push('{"ev":"sensors","id":0,"t_obj":4.2,"t_amb":24.8,"mq137_raw":812,"as":null}'); else if(u==='ENC') o.push('{"ev":"enc","count":3564,"duty":0}');
- else if(u.startsWith('RUN')){S.state='FEED';st()} else o.push('{"ev":"error","msg":"unknown command"}');
- setTimeout(()=>o.forEach(x=>feed(x+'\n')),120);}
-async function send(c){ if(!sim&&!writer){add('ยังไม่เชื่อมต่อ','#d32f2f');return} add('→ '+c,'#1565c0'); if(sim){simReply(c);return} try{await writer.write(c+'\n')}catch(e){add('ส่งไม่ได้: '+e.message,'#d32f2f')} }
-$('tConn').onclick=async()=>{ if(!('serial' in navigator)){add('ใช้ Chrome/Edge บนคอมพิวเตอร์','#d32f2f');return}
- try{ port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); const enc=new TextEncoderStream(); enc.readable.pipeTo(port.writable); writer=enc.writable.getWriter();
-  setState('เชื่อมต่อแล้ว',true); add('เชื่อมต่อแล้ว (115200)','#2e7d32'); const dec=new TextDecoderStream(); port.readable.pipeTo(dec.writable); reader=dec.readable.getReader();
-  (async()=>{try{for(;;){const {value,done}=await reader.read(); if(done)break; if(value) feed(value)}}catch(e){add('อ่านไม่ได้: '+e.message,'#d32f2f')}})(); setTimeout(()=>send('STATUS'),1500);
- }catch(e){add('เชื่อมต่อไม่สำเร็จ: '+e.message,'#d32f2f'); port=null;} };
-$('tDisc').onclick=async()=>{ if(sim){sim=false;setState('ยังไม่เชื่อมต่อ',false);add('ออกจากโหมดจำลอง');return}
- try{ await send('ALLOFF'); await send('STOP'); await reader.cancel(); await writer.close(); await port.close(); }catch(e){} port=null;writer=null;reader=null; setState('ยังไม่เชื่อมต่อ',false); add('ตัดการเชื่อมต่อแล้ว'); };
-$('tSim').onclick=()=>{sim=true;setState('โหมดจำลอง (ไม่มีบอร์ด)',true);add('โหมดจำลอง: คำตอบเป็นค่าสมมุติ ไม่ได้มาจากเครื่องจริง','#ef6c00');send('STATUS')};
+const $=id=>document.getElementById(id); const log=$('tLog'); let port=null, writer=null, sim=false, buf='';
+const msg=(t,bad)=>{const m=$('tMsg'); m.textContent=t; m.style.borderColor=bad?'#d32f2f':''; };
+const add=(t)=>{const d=document.createElement('div'); d.textContent=t; log.appendChild(d); log.scrollTop=log.scrollHeight; while(log.childNodes.length>300) log.removeChild(log.firstChild);};
+const ready=()=>!!(sim||writer);
+function onLine(l){ add('← '+l); try{const j=JSON.parse(l); if(j.ev==='led_ok') msg('✅ บอร์ดรับคำสั่งไฟแล้ว'); else if(j.ev==='error') msg('บอร์ดแจ้ง: '+j.msg,true); else if(j.ev==='boot') msg('✅ เชื่อมต่อแล้ว (บอร์ดเพิ่งรีเซ็ต) กด “เปิดไฟ” ได้เลย');}catch(e){} }
+function feed(t){buf+=t; let i; while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim(); buf=buf.slice(i+1); if(l) onLine(l);} }
+async function send(c){ if(!ready()){msg('ยังไม่ได้เชื่อมต่อ — กด “เชื่อมต่อ” ก่อน',true);return false}
+ add('→ '+c); if(sim){setTimeout(()=>feed('{"ev":"led_ok"}\n'),100);return true}
+ try{await writer.write(new TextEncoder().encode(c+'\n'));return true}catch(e){msg('ส่งไม่สำเร็จ: '+e.message+' — ลองกดเชื่อมต่อใหม่',true);return false} }
+$('tConn').onclick=async()=>{
+ if(!('serial' in navigator)){msg('เบราว์เซอร์นี้ไม่รองรับ — ใช้ Chrome หรือ Edge บนคอมพิวเตอร์ (ต้องเปิดผ่าน https)',true);return}
+ try{ port=await navigator.serial.requestPort(); await port.open({baudRate:115200}); writer=port.writable.getWriter(); msg('กำลังเชื่อมต่อ… รอบอร์ดรีเซ็ต 2 วินาที'); $('tConn').textContent='✅ เชื่อมต่อแล้ว';
+  (async()=>{const rd=port.readable.getReader(); const dec=new TextDecoder(); try{for(;;){const {value,done}=await rd.read(); if(done)break; if(value) feed(dec.decode(value,{stream:true}))}}catch(e){msg('การเชื่อมต่อหลุด: '+e.message,true)} })();
+  setTimeout(()=>{send('PING').then(()=>msg('✅ เชื่อมต่อแล้ว กด “เปิดไฟ” ได้เลย'))},2200);
+ }catch(e){ writer=null; msg(e.name==='NetworkError'||/open/i.test(e.message)?'เปิดพอร์ตไม่ได้ — ปิด Serial Monitor / โปรแกรมอื่นที่ใช้พอร์ตนี้ แล้วลองใหม่ ('+e.message+')':'ไม่ได้เลือกพอร์ต ('+e.message+')',true)} };
+$('tSim').onclick=()=>{sim=true; msg('โหมดจำลอง: ไม่ได้สั่งบอร์ดจริง'); $('tConn').disabled=true; $('tSim').disabled=true};
+$('tOn').onclick=()=>send('LED W 255'); $('tOff').onclick=()=>send('LED W 0');
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
-$('bAdv').onclick=()=>send('ADV '+(+$('iAdv').value||0)); $('bSp').onclick=()=>send('SPEED '+(+$('iSp').value||40));
-$('bCal').onclick=()=>{const m=+$('iMeas').value, cp=window._cp; if(!cp||!m){add('กด STATUS ก่อน เพื่ออ่านค่า counts/mm เดิม','#d32f2f');return} const v=(cp*100/m); send('CAL '+v.toFixed(3))};
-$('tSend').onclick=()=>{const v=$('tIn').value.trim(); if(v){send(v);$('tIn').value=''}}; $('tIn').onkeydown=e=>{if(e.key==='Enter')$('tSend').click()}; $('tClr').onclick=()=>{log.textContent=''};
-document.querySelectorAll('#tTab td').forEach(td=>td.style.padding='5px 6px');
-window.addEventListener('beforeunload',()=>{if(writer) try{writer.write('ALLOFF\n');writer.write('STOP\n')}catch(e){}});
+$('bAdv').onclick=()=>send('ADV '+(+$('iAdv').value||0));
+$('tSend').onclick=()=>{const v=$('tIn').value.trim(); if(v){send(v);$('tIn').value=''}}; $('tIn').onkeydown=e=>{if(e.key==='Enter')$('tSend').click()};
+window.addEventListener('beforeunload',()=>{if(writer){try{writer.write(new TextEncoder().encode('ALLOFF\nSTOP\n'))}catch(e){}}});
 })();
 </script>
 """
+page('test.html', 'ทดสอบไฟขาว — สถานีตรวจเนื้อ', TEST, 'หน้าเว็บทดสอบไฟขาวและเฟิร์มแวร์ ESP32 ผ่าน Web Serial')
 page('test.html', 'ทดสอบโปรแกรม — สถานีตรวจเนื้อ', TEST, 'หน้าเว็บทดสอบเฟิร์มแวร์ ESP32 ผ่าน Web Serial')
