@@ -40,6 +40,12 @@
 | 34 | R1.2 | GPIO33 | yellow | จุดกลาง R1/R2 → GPIO33 ESTOP_OK |  |
 | 35 | R1.2 | R2.1 | yellow | R1 → R2 |  |
 | 36 | R2.2 | J12.GND | black | R2 → GND |  |
+| 52 | QW.COM→NO | LW.+ | red | รีเลย์ NO → + LED ขาว | AWG20 |
+| 53 | LW.− | GND | black | − LED ขาว → ราง GND | AWG20 |
+| 54 | GPIO16 | QW.IN | yellow | GPIO16 → IN รีเลย์ | |
+| 55 | ราง +12 V | QW.COM | red | +12 V → COM รีเลย์ | AWG20 |
+| 56 | ราง +5 V | QW.VCC | orange | +5 V → VCC รีเลย์ | |
+| 57 | ราง GND | QW.GND | black | GND → GND รีเลย์ | |
 | 60 | E4.' + PIN['22'] | S1.J40.4 | green | GPIO22 SCL → SCL |  |
 | 61 | E4.' + PIN['22'] | S2.J41.3 | green | GPIO22 SCL → SCL |  |
 | 62 | E4.' + PIN['21'] | S1.J40.5 | blue | GPIO21 SDA → SDA |  |
