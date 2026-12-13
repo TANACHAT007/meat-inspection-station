@@ -39,7 +39,7 @@ page('index.html', 'สถานีตรวจคุณภาพเนื้อ
 <div class="card feat"><div class="ic">🥩</div><h3>วัด marbling และสีเนื้อ</h3><p>แยกไขมันจากกล้ามเนื้อด้วยสี Lab คำนวณ % ไขมันแทรก สี L*a*b* และอัตราส่วนสีน้ำตาล</p></div>
 <div class="card feat"><div class="ic">🧪</div><h3>สัญญาณเสริม</h3><p>สเปกตรัมจุด AS7341 อุณหภูมิผิว MLX90614 แก๊ส MQ-137 และฟิล์มกะหล่ำม่วงบ่งชี้ความสด</p></div>
 <div class="card feat"><div class="ic">🔧</div><h3>ถอดประกอบง่าย</h3><p>เสาร่องสอดแผ่นอะคริลิก ฝาแม่เหล็ก ตลับกล้องสไลด์ เสียบคอนเนคเตอร์ ไม่มีสายลอย</p></div>
-<div class="card feat"><div class="ic">🎯</div><h3>หยุดแม่นด้วยเอนโค้ดเดอร์</h3><p>มอเตอร์ DC เกียร์ฉาก + BTS7960 (IBT-2) ลูปตำแหน่ง 1 kHz บน ESP32</p></div>
+<div class="card feat"><div class="ic">🎯</div><h3>หยุดตามเวลา ปรับเทียบได้</h3><p>มอเตอร์ DC เกียร์ฉาก + BTS7960 (IBT-2) คุมระยะด้วยเวลา (ไม่มีเอนโค้ดเดอร์) ปรับเทียบด้วยคำสั่ง CAL</p></div>
 <div class="card feat"><div class="ic">💸</div><h3>งบประหยัด</h3><p>อะคริลิกแผ่นเต็มตัดเอง ชิ้นส่วนพิมพ์เอง ไม่กัด PCB ใช้บอร์ดสำเร็จรูป</p></div></div></div></section>
 
 <section><div class="wrap"><h2>ภาพจากแบบ</h2><p class="sub">เรนเดอร์จาก Fusion 360</p><div class="grid">
@@ -86,7 +86,7 @@ page('how.html', 'หลักการทำงาน', '''
 <li><b>สรุปผล</b> สถานะ ok / watch / alarm (กฎเริ่มต้น ต้องปรับเทียบ) บันทึก CSV และภาพ annotated แล้วปล่อยถาดออก</li></ol>
 <h2 style="margin-top:44px">ฮาร์ดแวร์ → ขา ESP32</h2><div class="tw"><table>
 <tr><th>ขา</th><th>ใช้ทำ</th><th>หมายเหตุ</th></tr>
-<tr><td>26 / 27</td><td>BTS7960 RPWM / LPWM</td><td>PWM 20 kHz</td></tr><tr><td>13 / 14</td><td>Encoder A / B</td><td>จ่ายไฟ encoder 3.3 V</td></tr>
+<tr><td>26 / 27</td><td>BTS7960 RPWM / LPWM</td><td>PWM 20 kHz</td></tr>
 <tr><td>34</td><td>โฟโต้เซนเซอร์</td><td>NPN + pull-up 10k</td></tr><tr><td>32</td><td>ปุ่ม START</td><td>ต่อลง GND</td></tr><tr><td>33</td><td>ESTOP_OK</td><td>อ่านราง 12 V ผ่านตัวแบ่งแรงดัน</td></tr>
 <tr><td>16</td><td>รีเลย์ 1 ช่อง ไฟขาว</td><td>เปิด/ปิดเท่านั้น (active-LOW)</td></tr><tr><td>21 / 22</td><td>I²C: AS7341 + MLX90614</td><td></td></tr><tr><td>35</td><td>MQ-137 (AO)</td><td>ต้องมีตัวแบ่ง 10k/20k</td></tr></table></div>
 <p class="sub" style="margin-top:14px">E-stop ตัดไฟ 12 V แบบฮาร์ดแวร์เท่านั้น ไม่ใช่ฟังก์ชันความปลอดภัยที่รับรอง ไฟบ้านอยู่ในกล่อง A เท่านั้น ให้ช่างไฟตรวจ</p>
@@ -115,7 +115,7 @@ page('build.html', 'สร้างเอง — BOM และไฟล์', f''
 <li>ซื้ออะคริลิกแผ่นเต็ม ตัดและเจาะเองตามใบรายการ (ขีดด้วยคัตเตอร์อะคริลิกแล้วหัก เจาะด้วยดอกสำหรับพลาสติก) ทาบชิ้นพิมพ์แล้วเจาะรูที่ต้องตรงกัน</li>
 <li>ประกอบสายพาน ลูกกลิ้ง ตุ๊กตาลูกปืน 608ZZ และชุดมอเตอร์ ตั้งแรงตึงสายพาน</li>
 <li>ประกอบอุโมงค์ ตลับกล้อง ไฟ และกล่องควบคุม ต่อสายตามขาที่ระบุ ให้ช่างไฟตรวจงานไฟบ้าน</li>
-<li>อัปโหลด firmware ปรับเทียบ counts/มม. จูน PID ตั้งโฟกัสกล้อง และเก็บภาพเนื้อจริงเพื่อตั้งเกณฑ์</li></ol>
+<li>อัปโหลด firmware ปรับเทียบระยะสายพาน (CAL) ตั้งโฟกัสกล้อง และเก็บภาพเนื้อจริงเพื่อตั้งเกณฑ์</li></ol>
 <h2 style="margin-top:46px">รายการอุปกรณ์ (BOM)</h2><p class="sub">ราคาเป็นราคาประมาณ ไม่ใช่ใบเสนอราคา (ยืนยันแล้วเฉพาะเว็บแคม C270 และเส้นพลาสติก 350 บาท/ม้วน) ลิงก์เป็นหน้าค้นหา</p>
 <div class="kpi" style="margin-bottom:16px"><div><b>≈ {tot.get("core",0):,.0f}</b><span>บาท แกนหลัก (core) · ≈ 6,070 ถ้ามีเครื่องมือตัดเจาะแล้ว</span></div><div><b>+ {tot.get("plus",0):,.0f}</b><span>บาท ชุด Plus</span></div><div><b>+ {tot.get("sort",0):,.0f}</b><span>บาท โมดูลคัดแยก (ออปชัน)</span></div></div>
 <div class="tw"><table><tr><th>#</th><th>ชุด</th><th>กลุ่ม</th><th>รายการ</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>รวม</th><th></th></tr>{trs}</table></div>
@@ -234,7 +234,7 @@ page('assembly.html', 'คู่มือประกอบ — สถานี�
 
 # ---------------------------------------------------------------- wiring page
 sheets = [('01_power', 'หน้า 1 ไฟเข้าเครื่องและไฟ 12 V', 'ช่องรับไฟ C14 → แหล่งจ่าย 12 V → ปุ่มหยุดฉุกเฉิน → บัค 5 V · ไฟบ้านต้องให้ครูหรือช่างไฟตรวจก่อนเสียบปลั๊ก'),
-          ('02_motor', 'หน้า 2 มอเตอร์และตัวขับ BTS7960', 'ESP32 สั่ง PWM เข้า BTS7960 ขับมอเตอร์ JGY370 และอ่านเอนโค้ดเดอร์ (ใช้ 3.3 V เท่านั้น)'),
+          ('02_motor', 'หน้า 2 มอเตอร์และตัวขับ BTS7960', 'ESP32 สั่ง PWM เข้า BTS7960 ขับมอเตอร์ JGY370 และ(ไม่มีเอนโค้ดเดอร์ คุมระยะด้วยเวลา)'),
           ('03_inputs', 'หน้า 3 เซนเซอร์ตรวจถาด ปุ่ม START และ ESTOP_OK', 'ตัวแบ่งแรงดัน 100 kΩ / 33 kΩ ทำให้ขา GPIO33 ได้ ≈ 3.0 V ไม่เกินพิกัด'),
           ('04_lights', 'หน้า 4 ไฟ LED ขาวผ่านรีเลย์ 1 ช่อง', 'เปิด/ปิดด้วยรีเลย์ ขา GPIO16'),
           ('05_sensors', 'หน้า 5 เซนเซอร์ I²C แก๊ส และบัซเซอร์', 'AS7341 + MLX90614 ใช้ SDA/SCL ร่วมกัน · MQ-137 ผ่านตัวแบ่งแรงดัน')]
@@ -259,10 +259,14 @@ TEST = r"""
 <button class="btn go" id="tOn" style="flex:1;font-size:1.4em;padding:26px 10px">💡 เปิดไฟ</button>
 <button class="btn ghost" id="tOff" style="flex:1;font-size:1.4em;padding:26px 10px">ปิดไฟ</button></div>
 <p class="sub" id="tHint" style="margin-top:6px">ได้ยินเสียงแกร๊กที่รีเลย์ และไฟ LED ติด/ดับ · ถ้าสลับกัน (กดเปิดแล้วดับ) ให้แก้ RELAY_ACTIVE_LOW เป็น false ใน firmware</p>
+<h3 style="margin-top:22px">ค่าจากเครื่อง</h3>
+<table id="tTab" style="width:100%;border-collapse:collapse"><tr><td>ไฟ 12 V / E-stop</td><td id="s_pw">–</td></tr><tr><td>แรงดันขา ESTOP_OK</td><td id="s_mv">–</td></tr><tr><td>เซนเซอร์ถาด E18</td><td id="s_ir">–</td></tr><tr><td>ปุ่ม START</td><td id="s_st">–</td></tr><tr><td>สถานะ / มอเตอร์</td><td id="s_state">–</td></tr><tr><td>AS7341 / MLX90614</td><td id="s_i2c">–</td></tr></table>
+<h3 style="margin-top:22px">กล้อง</h3>
+<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn ghost" id="cOn">📷 เปิดกล้อง</button><select id="cSel" style="min-width:0"></select><span id="cInfo" class="chip">ยังไม่เปิด</span></div>
+<video id="cVid" autoplay playsinline muted style="width:100%;max-height:360px;background:#000;border-radius:8px;display:none"></video>
 <details style="margin-top:26px"><summary style="cursor:pointer;font-weight:600">ขั้นสูง (สายพาน · พิมพ์คำสั่งเอง)</summary>
 <div style="margin-top:12px">
-<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn ghost" data-c="STATUS">STATUS</button><button class="btn ghost" data-c="PING">PING</button><button class="btn ghost" data-c="ENC">ENC</button>
-<label>ระยะ mm <input id="iAdv" type="number" value="100" style="width:80px"></label><button class="btn ghost" id="bAdv">ADV เดินหน้า</button><button class="btn ghost" data-c="STOP">STOP</button></div>
+<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button class="btn ghost" data-c="STATUS">STATUS</button><button class="btn ghost" data-c="PING">PING</button><label>ระยะ mm <input id="iAdv" type="number" value="100" style="width:80px"></label><button class="btn ghost" id="bAdv">ADV เดินหน้า</button><button class="btn ghost" data-c="STOP">STOP</button></div>
 <pre id="tLog" style="height:200px;overflow:auto;margin:0;font-size:.82em;white-space:pre-wrap"></pre>
 <div class="row" style="gap:8px;margin-top:8px"><input id="tIn" placeholder="พิมพ์คำสั่ง แล้วกด Enter" style="flex:1;min-width:0"><button class="btn ghost" id="tSend">ส่ง</button></div>
 </div></details>
@@ -273,10 +277,10 @@ const $=id=>document.getElementById(id); const log=$('tLog'); let port=null, wri
 const msg=(t,bad)=>{const m=$('tMsg'); m.textContent=t; m.style.borderColor=bad?'#d32f2f':''; };
 const add=(t)=>{const d=document.createElement('div'); d.textContent=t; log.appendChild(d); log.scrollTop=log.scrollHeight; while(log.childNodes.length>300) log.removeChild(log.firstChild);};
 const ready=()=>!!(sim||writer);
-function onLine(l){ add('← '+l); try{const j=JSON.parse(l); if(j.ev==='led_ok') msg('✅ บอร์ดรับคำสั่งไฟแล้ว'); else if(j.ev==='error') msg('บอร์ดแจ้ง: '+j.msg,true); else if(j.ev==='boot') msg('✅ เชื่อมต่อแล้ว (บอร์ดเพิ่งรีเซ็ต) กด “เปิดไฟ” ได้เลย');}catch(e){} }
+let onLine=function(l){ if(!/"ev":"(status|pins)"/.test(l)) add('← '+l); try{const j=JSON.parse(l); if(j.ev==='led_ok') msg('✅ บอร์ดรับคำสั่งไฟแล้ว'); else if(j.ev==='error') msg('บอร์ดแจ้ง: '+j.msg,true); else if(j.ev==='boot') msg('✅ เชื่อมต่อแล้ว (บอร์ดเพิ่งรีเซ็ต) กด “เปิดไฟ” ได้เลย');}catch(e){} }
 function feed(t){buf+=t; let i; while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim(); buf=buf.slice(i+1); if(l) onLine(l);} }
 async function send(c){ if(!ready()){msg('ยังไม่ได้เชื่อมต่อ — กด “เชื่อมต่อ” ก่อน',true);return false}
- add('→ '+c); if(sim){setTimeout(()=>feed('{"ev":"led_ok"}\n'),100);return true}
+ if(c!=='STATUS'&&c!=='PINS') add('→ '+c); if(sim){setTimeout(()=>feed('{"ev":"led_ok"}\n'),100);return true}
  try{await writer.write(new TextEncoder().encode(c+'\n'));return true}catch(e){msg('ส่งไม่สำเร็จ: '+e.message+' — ลองกดเชื่อมต่อใหม่',true);return false} }
 $('tConn').onclick=async()=>{
  if(!('serial' in navigator)){msg('เบราว์เซอร์นี้ไม่รองรับ — ใช้ Chrome หรือ Edge บนคอมพิวเตอร์ (ต้องเปิดผ่าน https)',true);return}
@@ -289,6 +293,17 @@ $('tOn').onclick=()=>send('LED W 255'); $('tOff').onclick=()=>send('LED W 0');
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>send(b.dataset.c));
 $('bAdv').onclick=()=>send('ADV '+(+$('iAdv').value||0));
 $('tSend').onclick=()=>{const v=$('tIn').value.trim(); if(v){send(v);$('tIn').value=''}}; $('tIn').onkeydown=e=>{if(e.key==='Enter')$('tSend').click()};
+
+// ---- live values (poll STATUS + PINS every 2 s)
+function paint(j){ if(j.ev==='status'){ $('s_pw').textContent=j.power_ok?'✅ มีไฟ 12 V':'⛔ ไม่มีไฟ 12 V / E-stop ถูกกด'; $('s_state').textContent=j.state+' · '+(j.moving?'มอเตอร์หมุน':'หยุด'); $('s_i2c').textContent=(j.as7341?'พบ':'ไม่พบ')+' / '+(j.mlx90614?'พบ':'ไม่พบ'); } else if(j.ev==='pins'){ $('s_mv').textContent=j.estop_ok_mv+' mV (ปกติ ≈ 3000 เมื่อมีไฟ 12 V)'; $('s_ir').textContent=j.ir?'🟥 มีถาด/ของบัง':'ว่าง'; $('s_st').textContent=j.start?'ไม่ได้กด':'กดอยู่'; } }
+const _onLine=onLine; onLine=function(l){_onLine(l); try{paint(JSON.parse(l))}catch(e){}};
+setInterval(()=>{ if(ready()&&!document.hidden){ send('STATUS'); send('PINS'); } },2000);
+// ---- camera (browser getUserMedia)
+let stream=null;
+async function listCams(){ try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput'); $('cSel').innerHTML=d.map((x,i)=>'<option value="'+x.deviceId+'">'+(x.label||('กล้อง '+(i+1)))+'</option>').join('')}catch(e){} }
+$('cOn').onclick=async()=>{ try{ if(stream) stream.getTracks().forEach(t=>t.stop()); const id=$('cSel').value; stream=await navigator.mediaDevices.getUserMedia({video:id?{deviceId:{exact:id},width:1280,height:720}:{width:1280,height:720}}); const v=$('cVid'); v.srcObject=stream; v.style.display='block'; await listCams(); $('cInfo').textContent='เปิดแล้ว'; }catch(e){ $('cInfo').textContent='เปิดกล้องไม่ได้: '+e.message } };
+$('cSel').onchange=()=>{ if(stream) $('cOn').click() };
+setInterval(()=>{ const v=$('cVid'); if(!stream||!v.videoWidth) return; const c=document.createElement('canvas'); c.width=64; c.height=36; const x=c.getContext('2d'); x.drawImage(v,0,0,64,36); const d=x.getImageData(0,0,64,36).data; let m=0; for(let i=0;i<d.length;i+=4) m+=(d[i]+d[i+1]+d[i+2])/3; m=Math.round(m/(d.length/4)); $('cInfo').textContent=v.videoWidth+'×'+v.videoHeight+' · ความสว่างเฉลี่ย '+m+'/255'; },1000);
 window.addEventListener('beforeunload',()=>{if(writer){try{writer.write(new TextEncoder().encode('ALLOFF\nSTOP\n'))}catch(e){}}});
 })();
 </script>

@@ -24,10 +24,6 @@
 | 18 | J12.GND | E5.J5.8 | black | GND → GND |  |
 | 19 | J12.12V | E5.J6.1 | red | +12 V → B+ | AWG18 |
 | 20 | J12.GND2 | E5.J6.2 | black | GND → B− | AWG18 |
-| 21 | GPIO3V3 | M1.J21.1 | violet | 3V3 → E_VCC |  |
-| 22 | J12.GND | M1.J21.2 | black | GND → E_GND |  |
-| 23 | GPIO13 | M1.J21.3 | green | GPIO13 → E_A |  |
-| 24 | GPIO14 | M1.J21.4 | green | GPIO14 → E_B |  |
 | 25 | GPIOGND | J12.GND | black | GND · ESP32 → GND ร่วม |  |
 | 26 | J12.5V | E9.BN | brown | +5 V → BN |  |
 | 27 | J12.GND | E9.BU | blue | GND → BU |  |

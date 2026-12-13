@@ -20,8 +20,6 @@ enum State { S_IDLE, S_FEED, S_TO_CAM, S_AT_CAM, S_TO_SEN, S_AT_SEN, S_CLEAR, S_
 // ------------------------------------------------------------------ pins (ESP32-DevKitC)
 static const int PIN_PWM = 26;       // BTS7960 RPWM (forward, 20 kHz)
 static const int PIN_DIR = 27;       // BTS7960 LPWM (reverse, 20 kHz)
-static const int PIN_ENC_A = 13;     // motor Hall encoder A (power the encoder from 3V3, NOT from the motor supply)
-static const int PIN_ENC_B = 14;     // motor Hall encoder B
 static const int PIN_IR = 34;        // E18-D80NK open-collector output + 10 k pull-up to 3V3 (input-only pin), LOW = object present
 static const int PIN_START = 32;     // START button to GND (internal pull-up)
 static const int PIN_ESTOP_OK = 33;  // HIGH = 12 V present (E-stop released), through optocoupler or 100k/47k divider
@@ -33,12 +31,9 @@ static const int PIN_SCL = 22;
 static const int PIN_MQ = 35;        // MQ-137 AO through a 10 k/20 k divider (module AO swings to 5 V), input-only pin
 
 // ------------------------------------------------------------------ mechanics / sequence (mm)
-// counts per mm = encoder counts per output-shaft turn (x4 quadrature) / (π × 32 mm roller).  JGY-370 worm gearmotor (~66 rpm): the real PPR and
-// ratio are NOT known (sellers differ) — the value below is a placeholder (11 PPR × 4 × 81 = 3564 per turn): you MUST run CAL (ADV 100, measure the travel,
-// CAL = old × 100 / measured) before trusting any distance.
-static float counts_per_mm = 3564.0f / (PI * 32.0f);          // ≈ 35.5 placeholder, overwritten by CAL (stored in NVS)
-static float belt_speed_mm_s = 50.0f;                          // feed + travel speed
-static float accel_mm_s2 = 150.0f;
+// k_full = belt speed in mm/s at 100 % duty (no encoder). Placeholder 100 mm/s (60 rpm x 32 mm roller); the real value comes from CAL (ADV 100, measure, CAL <measured mm>).
+static float k_full = 100.0f;
+static float duty_pct = 60.0f;                                   // motor power during moves (20..100 %)
 static float D_CAM = 35.0f;      // IR (x 140) → camera station (x 175)
 static float D_SEN = 65.0f;      // camera → spectral/thermal station (x 240)
 static float D_CLEAR = 100.0f;   // sensors → tray is out of the tunnel (compact belt: stays on the belt, waiting to be picked up)
@@ -46,30 +41,23 @@ static const uint32_t CAM_TIMEOUT_MS = 12000;   // host did not answer NEXT → 
 static const uint32_t SEN_SETTLE_MS = 1200;
 static const uint32_t IR_DEBOUNCE_MS = 30;
 
-// ------------------------------------------------------------------ DC motor + encoder, 1 kHz position loop with trapezoid profile
-static volatile int32_t enc_count = 0;
-static volatile uint8_t enc_prev = 0;
-static const int8_t ENC_TAB[16] = {0, 1, -1, 0, -1, 0, 0, 1, 1, 0, 0, -1, 0, -1, 1, 0};
-static void IRAM_ATTR encISR() {
-  uint8_t cur = (digitalRead(PIN_ENC_A) << 1) | digitalRead(PIN_ENC_B);
-  enc_count += ENC_TAB[(enc_prev << 2) | cur];
-  enc_prev = cur;
-}
-
+// ------------------------------------------------------------------ DC motor, OPEN LOOP (no encoder): distance = time x speed
+// Plain DC gearmotor with no feedback: a move of N mm runs for N / speed seconds at a fixed PWM duty. Accuracy depends on load and battery/PSU voltage,
+// so run CAL once (ADV 100, measure the real travel, CAL <measured mm>). A stalled belt cannot be detected — the IR sensor + timeouts are the safety net.
 static esp_timer_handle_t ctlTimer;
 static volatile bool moving = false;
 static volatile bool run_forever = false;
-static volatile float tgt_pos = 0, tgt_vel = 0;   // profile position [counts], velocity [counts/s]
-static volatile float goal_pos = 0;
-static float v_max = 2000, a_max = 6000;
-static float Kp = 8.0f, Ki = 0.02f, Kd = 25.0f, Kff = 0.26f;  // duty (0..1023) per count / per count-s / per count/ms / per count/s — initial values, TUNE on the real motor
-static const float DUTY_MIN = 60;                  // stiction compensation
-static float i_term = 0, e_prev = 0;
 static volatile bool motor_on = false;
-static volatile bool stalled = false;
-static uint32_t settle_ms = 0, stall_ms = 0;
-static int32_t pos_last = 0;
+static volatile bool stalled = false;               // kept for the state machine, never set without feedback
 static volatile float last_duty = 0;
+static float cur_duty = 0;                           // ramped duty, signed 0..1023
+static volatile int32_t move_ms_left = 0;
+static volatile int8_t move_dir = 1;
+static uint32_t run_ms = 0;
+static float last_adv_mm = 0;
+static const float RAMP_PER_MS = 1023.0f / 250.0f;   // 0 → full in 250 ms
+static const float DUTY_MIN = 60;                    // stiction compensation
+static const uint32_t FOREVER_MAX_MS = 30000;        // safety: free-run (FEED) never lasts longer than this
 
 static inline void motorStop() { ledcWrite(PIN_PWM, 0); ledcWrite(PIN_DIR, 0); }
 
@@ -82,56 +70,33 @@ static void motorWrite(float u) {          // u: signed duty, -1023..1023
   ledcWrite(u >= 0 ? PIN_PWM : PIN_DIR, (uint32_t)m);
 }
 
+static float speedNow() { return max(1.0f, k_full * duty_pct / 100.0f); }   // mm/s at the current duty
+
 static void ctlCallback(void *) {          // runs every 1 ms
-  if (!motor_on) { motorStop(); return; }
-  const float dt = 0.001f;
-  int32_t pos = enc_count;
+  if (!motor_on) { cur_duty = 0; motorStop(); return; }
+  float target = 0;
   if (moving) {
-    if (run_forever) {
-      tgt_vel = min(tgt_vel + a_max * dt, v_max);
-      tgt_pos += tgt_vel * dt;
-      if (tgt_pos - pos > 400) tgt_pos = pos + 400;        // never run away from the tray if the belt is blocked
-    } else {
-      float rem = goal_pos - tgt_pos;
-      float v_stop = sqrtf(2.0f * a_max * fabsf(rem));
-      float v_des = min(v_max, v_stop);
-      if (tgt_vel < v_des) tgt_vel = min(tgt_vel + a_max * dt, v_des); else tgt_vel = max(tgt_vel - a_max * dt, v_des);
-      if (tgt_vel < 80 && fabsf(rem) > 0.5f) tgt_vel = 80;
-      float step = tgt_vel * dt;
-      if (step >= rem) { tgt_pos = goal_pos; tgt_vel = 0; } else tgt_pos += step;
-    }
-  } else { tgt_vel = 0; }
-  float e = tgt_pos - pos;
-  i_term = constrain(i_term + Ki * e, -200.0f, 200.0f);
-  float u = Kp * e + i_term + Kd * (e - e_prev) + Kff * tgt_vel;
-  e_prev = e;
-  u = constrain(u, -700.0f, 700.0f);                           // limit torque / current (≈ 70 %)
-  motorWrite(u);
-  if (moving && !run_forever && tgt_pos == goal_pos && fabsf(goal_pos - pos) < 6) {
-    if (++settle_ms > 80) { moving = false; settle_ms = 0; i_term = 0; }
-  } else settle_ms = 0;
-  // stall guard: high command but the encoder does not move for 0.8 s
-  if (moving && fabsf(last_duty) > 450 && abs(pos - pos_last) < 4) { if (++stall_ms > 800) { stalled = true; moving = false; motor_on = false; motorStop(); } }
-  else stall_ms = 0;
-  if ((ets_get_cpu_frequency() > 0) && (esp_timer_get_time() & 0x3FF) == 0) pos_last = pos;   // sample ~ every 1 ms-ish window
+    target = move_dir * duty_pct / 100.0f * 1000.0f;
+    if (run_forever) { if (++run_ms > FOREVER_MAX_MS) { moving = false; run_forever = false; } }
+    else if (--move_ms_left <= 0) { moving = false; cur_duty = 0; motorStop(); return; }
+  }
+  if (cur_duty < target) cur_duty = min(cur_duty + RAMP_PER_MS, target); else if (cur_duty > target) cur_duty = max(cur_duty - RAMP_PER_MS, target);
+  motorWrite(cur_duty);
 }
 
 static void startMove(float mm, bool forever = false) {
   if (moving) return;
-  v_max = belt_speed_mm_s * counts_per_mm;
-  a_max = accel_mm_s2 * counts_per_mm;
-  motor_on = true; stalled = false;
-  tgt_pos = enc_count; tgt_vel = 0; e_prev = 0; i_term = 0; stall_ms = 0; pos_last = enc_count;
+  motor_on = true; stalled = false; run_ms = 0;
   run_forever = forever;
-  goal_pos = tgt_pos + mm * counts_per_mm;
+  move_dir = mm < 0 ? -1 : 1;
+  move_ms_left = forever ? 0 : (int32_t)(fabsf(mm) / speedNow() * 1000.0f);
   moving = true;
 }
 
 static void stopMove() {
-  moving = false; run_forever = false;
-  tgt_vel = 0; tgt_pos = enc_count;                  // hold where we are
+  moving = false; run_forever = false; cur_duty = 0; motorStop();
 }
-static void motorEnable(bool on) { motor_on = on; if (!on) motorStop(); }
+static void motorEnable(bool on) { motor_on = on; if (!on) { cur_duty = 0; motorStop(); } }
 
 // ------------------------------------------------------------------ sensors
 static Adafruit_AS7341 as7341;
@@ -193,8 +158,8 @@ static void readSensors() {
 }
 
 static void printStatus() {
-  Serial.printf("{\"ev\":\"status\",\"state\":\"%s\",\"id\":%lu,\"moving\":%d,\"ir\":%d,\"power_ok\":%d,\"counts_per_mm\":%.3f,\"speed\":%.1f,\"d_cam\":%.1f,\"d_sen\":%.1f,\"d_clear\":%.1f,\"as7341\":%d,\"mlx90614\":%d,\"auto\":%d}\n",
-                stateName(state), (unsigned long)tray_id, (int)moving, (int)irActive(), (int)powerOk(), counts_per_mm, belt_speed_mm_s,
+  Serial.printf("{\"ev\":\"status\",\"state\":\"%s\",\"id\":%lu,\"moving\":%d,\"ir\":%d,\"power_ok\":%d,\"k_full\":%.1f,\"duty_pct\":%.0f,\"speed\":%.1f,\"d_cam\":%.1f,\"d_sen\":%.1f,\"d_clear\":%.1f,\"as7341\":%d,\"mlx90614\":%d,\"auto\":%d}\n",
+                stateName(state), (unsigned long)tray_id, (int)moving, (int)irActive(), (int)powerOk(), k_full, duty_pct, speedNow(),
                 D_CAM, D_SEN, D_CLEAR, (int)have_as, (int)have_mlx, (int)auto_mode);
 }
 
@@ -211,7 +176,7 @@ static void handleCommand(String cmd) {
   else if (up == "STATUS") { printStatus(); }
   else if (up.startsWith("RUN")) { if (powerOk()) { setState(S_FEED); } else Serial.println("{\"ev\":\"error\",\"msg\":\"power off (E-stop)\"}"); }
   else if (up == "STOP") { stopMove(); motorEnable(false); setState(S_IDLE); }
-  else if (up.startsWith("SPEED ")) { belt_speed_mm_s = constrain(a1.toFloat(), 10.0f, 120.0f); printStatus(); }
+  else if (up.startsWith("SPEED ")) { duty_pct = constrain(a1.toFloat(), 20.0f, 100.0f); prefs.putFloat("duty", duty_pct); printStatus(); }   // motor power %
   else if (up.startsWith("DIST ")) {                          // DIST cam sen clear
     float c = a1.toFloat(); int s2 = a1.indexOf(' ');
     if (s2 > 0) { String r = a1.substring(s2 + 1); r.trim(); float s3 = r.toFloat(); int s4 = r.indexOf(' ');
@@ -219,15 +184,14 @@ static void handleCommand(String cmd) {
       D_CAM = c; D_SEN = s3; }
     printStatus();
   }
-  else if (up.startsWith("ADV ")) { if (powerOk()) { stopMove(); startMove(a1.toFloat()); Serial.println("{\"ev\":\"adv_start\"}"); } }
+  else if (up.startsWith("ADV ")) { if (powerOk()) { stopMove(); last_adv_mm = fabsf(a1.toFloat()); startMove(a1.toFloat()); Serial.println("{\"ev\":\"adv_start\"}"); } }
   else if (up.startsWith("LED ")) { int s2 = a1.indexOf(' '); if (s2 > 0) { String ch = a1.substring(0, s2); ch.toUpperCase(); setLed(ch, a1.substring(s2 + 1).toInt()); Serial.println("{\"ev\":\"led_ok\"}"); } }
   else if (up == "ALLOFF") { allLedOff(); }
   else if (up == "READ") { readSensors(); }
   else if (up == "NEXT") { if (state == S_AT_CAM) { allLedOff(); setState(S_TO_SEN); startMove(D_SEN); } }
   else if (up.startsWith("AUTO ")) { auto_mode = a1.toInt() != 0; printStatus(); }
-  else if (up.startsWith("CAL ")) { float v = a1.toFloat(); if (v > 5 && v < 400) { counts_per_mm = v; prefs.putFloat("cpmm", v); } printStatus(); }
-  else if (up.startsWith("PID ")) { float k1 = a1.toFloat(); int p2 = a1.indexOf(' '); if (p2 > 0) { String r = a1.substring(p2 + 1); r.trim(); Ki = r.toFloat(); int p3 = r.indexOf(' '); if (p3 > 0) { Kd = r.substring(p3 + 1).toFloat(); } } Kp = k1; Serial.printf("{\"ev\":\"pid\",\"kp\":%.3f,\"ki\":%.3f,\"kd\":%.3f,\"kff\":%.3f}\n", Kp, Ki, Kd, Kff); }
-  else if (up == "ENC") { Serial.printf("{\"ev\":\"enc\",\"count\":%ld,\"duty\":%.0f}\n", (long)enc_count, last_duty); }
+  else if (up.startsWith("CAL ")) { float m = a1.toFloat(); if (m > 5 && m < 2000 && last_adv_mm > 5) { k_full = constrain(k_full * m / last_adv_mm, 5.0f, 400.0f); prefs.putFloat("kfull", k_full); } printStatus(); }   // CAL <measured mm of the last ADV>
+  else if (up == "PINS") { Serial.printf("{\"ev\":\"pins\",\"estop_ok_mv\":%d,\"estop_ok_digital\":%d,\"ir\":%d,\"start\":%d}\n", (int)analogReadMilliVolts(PIN_ESTOP_OK), digitalRead(PIN_ESTOP_OK), digitalRead(PIN_IR), digitalRead(PIN_START)); }
   else { Serial.println("{\"ev\":\"error\",\"msg\":\"unknown command\"}"); }
 }
 
@@ -236,10 +200,6 @@ void setup() {
   ledcAttach(PIN_PWM, 20000, 10);
   ledcAttach(PIN_DIR, 20000, 10);
   motorStop();
-  pinMode(PIN_ENC_A, INPUT_PULLUP); pinMode(PIN_ENC_B, INPUT_PULLUP);
-  enc_prev = (digitalRead(PIN_ENC_A) << 1) | digitalRead(PIN_ENC_B);
-  attachInterrupt(digitalPinToInterrupt(PIN_ENC_A), encISR, CHANGE);
-  attachInterrupt(digitalPinToInterrupt(PIN_ENC_B), encISR, CHANGE);
   motorEnable(false);
   pinMode(PIN_IR, INPUT); pinMode(PIN_START, INPUT_PULLUP); pinMode(PIN_ESTOP_OK, INPUT);
   pinMode(PIN_BUZZER, OUTPUT);
@@ -251,7 +211,7 @@ void setup() {
   if (have_as) { as7341.setATIME(100); as7341.setASTEP(999); as7341.setGain(AS7341_GAIN_64X); }
   have_mlx = mlx.begin();
   prefs.begin("meatqa", false);
-  counts_per_mm = prefs.getFloat("cpmm", counts_per_mm);
+  k_full = prefs.getFloat("kfull", k_full); duty_pct = prefs.getFloat("duty", duty_pct);
   esp_timer_create_args_t args = {};
   args.callback = &ctlCallback;
   args.name = "ctl";
@@ -269,7 +229,7 @@ void loop() {
     if (c == '\n') { handleCommand(line); line = ""; }
     else if (c != '\r' && line.length() < 80) line += c;
   }
-  if (stalled) { stalled = false; allLedOff(); Serial.println("{\"ev\":\"error\",\"msg\":\"motor stall - belt blocked or encoder missing\"}"); beep(400); setState(S_IDLE); }
+  if (stalled) { stalled = false; allLedOff(); Serial.println("{\"ev\":\"error\",\"msg\":\"motor stall\"}"); beep(400); setState(S_IDLE); }
   // E-stop / power loss: the hardware already cut the 12 V, make the firmware agree
   if (!powerOk() && state != S_ESTOP) {
     stopMove(); motorEnable(false); allLedOff(); setState(S_ESTOP); beep(200);
