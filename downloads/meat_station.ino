@@ -14,6 +14,24 @@
 #include <Adafruit_AS7341.h>
 #include <Adafruit_MLX90614.h>
 #include "esp_timer.h"
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+
+// Every line the board prints goes to USB serial AND into a ring buffer that the WiFi link polls (/poll).
+class OutTee : public Print {
+ public:
+  static const int N = 48;
+  String ring[N]; uint32_t seq = 0; String cur;
+  size_t write(uint8_t c) override {
+    Serial.write(c);
+    if (c == '\n') { if (cur.length()) { ring[seq % N] = cur; seq++; } cur = ""; }
+    else if (c != '\r' && cur.length() < 400) cur += (char)c;
+    return 1;
+  }
+  size_t write(const uint8_t *b, size_t n) override { for (size_t i = 0; i < n; i++) write(b[i]); return n; }
+};
+static OutTee OUT;
 
 enum State { S_IDLE, S_FEED, S_TO_CAM, S_AT_CAM, S_TO_SEN, S_AT_SEN, S_CLEAR, S_ESTOP };
 
@@ -121,7 +139,7 @@ static Preferences prefs;
 
 static void setState(State s) {
   state = s; t_state = millis();
-  Serial.printf("{\"ev\":\"state\",\"state\":\"%s\",\"id\":%lu}\n", stateName(s), (unsigned long)tray_id);
+  OUT.printf("{\"ev\":\"state\",\"state\":\"%s\",\"id\":%lu}\n", stateName(s), (unsigned long)tray_id);
 }
 
 static void beep(int ms) { digitalWrite(PIN_BUZZER, HIGH); delay(ms); digitalWrite(PIN_BUZZER, LOW); }
@@ -143,25 +161,105 @@ static void readSensors() {
   long mq = 0;
   for (int i = 0; i < 16; i++) { mq += analogRead(PIN_MQ); delay(2); }
   mq /= 16;
-  Serial.printf("{\"ev\":\"sensors\",\"id\":%lu,\"t_obj\":%s,\"t_amb\":%s,\"mq137_raw\":%ld,\"as\":", (unsigned long)tray_id, jn(to).c_str(), jn(ta).c_str(), mq);
+  OUT.printf("{\"ev\":\"sensors\",\"id\":%lu,\"t_obj\":%s,\"t_amb\":%s,\"mq137_raw\":%ld,\"as\":", (unsigned long)tray_id, jn(to).c_str(), jn(ta).c_str(), mq);
   if (have_as && as7341.readAllChannels()) {
     // F1 415, F2 445, F3 480, F4 515, F5 555, F6 590, F7 630, F8 680 nm, Clear, NIR
-    Serial.printf("[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u]",
+    OUT.printf("[%u,%u,%u,%u,%u,%u,%u,%u,%u,%u]",
                   as7341.getChannel(AS7341_CHANNEL_415nm_F1), as7341.getChannel(AS7341_CHANNEL_445nm_F2),
                   as7341.getChannel(AS7341_CHANNEL_480nm_F3), as7341.getChannel(AS7341_CHANNEL_515nm_F4),
                   as7341.getChannel(AS7341_CHANNEL_555nm_F5), as7341.getChannel(AS7341_CHANNEL_590nm_F6),
                   as7341.getChannel(AS7341_CHANNEL_630nm_F7), as7341.getChannel(AS7341_CHANNEL_680nm_F8),
                   as7341.getChannel(AS7341_CHANNEL_CLEAR), as7341.getChannel(AS7341_CHANNEL_NIR));
   } else {
-    Serial.print("null");
+    OUT.print("null");
   }
-  Serial.println("}");
+  OUT.println("}");
 }
 
 static void printStatus() {
-  Serial.printf("{\"ev\":\"status\",\"state\":\"%s\",\"id\":%lu,\"moving\":%d,\"ir\":%d,\"power_ok\":%d,\"k_full\":%.1f,\"duty_pct\":%.0f,\"speed\":%.1f,\"d_cam\":%.1f,\"d_sen\":%.1f,\"d_clear\":%.1f,\"as7341\":%d,\"mlx90614\":%d,\"auto\":%d}\n",
+  OUT.printf("{\"ev\":\"status\",\"state\":\"%s\",\"id\":%lu,\"moving\":%d,\"ir\":%d,\"power_ok\":%d,\"k_full\":%.1f,\"duty_pct\":%.0f,\"speed\":%.1f,\"d_cam\":%.1f,\"d_sen\":%.1f,\"d_clear\":%.1f,\"as7341\":%d,\"mlx90614\":%d,\"auto\":%d}\n",
                 stateName(state), (unsigned long)tray_id, (int)moving, (int)irActive(), (int)powerOk(), k_full, duty_pct, speedNow(),
                 D_CAM, D_SEN, D_CLEAR, (int)have_as, (int)have_mlx, (int)auto_mode);
+}
+
+// ------------------------------------------------------------------ WiFi link (optional; USB serial keeps working at the same time)
+// Joins the WiFi saved with `WIFI <ssid> <password>`; if there is none (or it fails for 15 s) it opens its own hotspot "MeatStation-XXXX".
+// The 8-digit KEY (print it with `NET` over USB) is the hotspot password AND the access key of every HTTP call.  This is a simple shared secret on a local network, not real security.
+static WebServer web(80);
+static Preferences netPrefs;
+static String net_key, net_ssid, net_pass;
+static bool net_ap = false, net_mdns = false, net_web = false;
+static uint32_t net_t0 = 0;
+static void handleCommand(String cmd);
+
+static String apName() { uint8_t m[6]; WiFi.macAddress(m); char b[24]; snprintf(b, sizeof b, "MeatStation-%02X%02X", m[4], m[5]); return String(b); }
+static void netReport() {
+  bool sta = WiFi.status() == WL_CONNECTED;
+  OUT.printf("{\"ev\":\"net\",\"mode\":\"%s\",\"ssid\":\"%s\",\"ip\":\"%s\",\"ap\":\"%s\",\"key\":\"%s\",\"rssi\":%d}\n",
+             sta ? (net_ap ? "sta+ap" : "sta") : (net_ap ? "ap" : "off"), net_ssid.c_str(),
+             sta ? WiFi.localIP().toString().c_str() : (net_ap ? WiFi.softAPIP().toString().c_str() : ""),
+             net_ap ? apName().c_str() : "", net_key.c_str(), sta ? WiFi.RSSI() : 0);
+}
+static void startAp() { WiFi.mode(net_ssid.length() ? WIFI_AP_STA : WIFI_AP); WiFi.softAP(apName().c_str(), net_key.c_str()); net_ap = true; }
+static void netBegin() {
+  net_ap = false; net_mdns = false; net_t0 = millis();
+  WiFi.persistent(false); WiFi.setHostname("meat-station");
+  if (net_ssid.length()) { WiFi.mode(WIFI_STA); WiFi.begin(net_ssid.c_str(), net_pass.c_str()); }
+  else startAp();
+}
+static void cors() {
+  web.sendHeader("Access-Control-Allow-Origin", "*");
+  web.sendHeader("Access-Control-Allow-Private-Network", "true");
+  web.sendHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
+  web.sendHeader("Access-Control-Allow-Headers", "*");
+}
+static bool authed() { if (web.arg("k") == net_key) return true; cors(); web.send(401, "application/json", "{\"ok\":0,\"msg\":\"bad key\"}"); return false; }
+static String jesc(const String &t) { String o; for (size_t i = 0; i < t.length(); i++) { char c = t[i]; if (c == '"' || c == '\\') { o += '\\'; o += c; } else if (c >= 32) o += c; } return o; }
+
+static const char PAGE[] PROGMEM = R"HTML(<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Meat station</title>
+<style>body{font:16px system-ui;margin:14px;max-width:520px}button{font:inherit;padding:10px 14px;margin:3px;border-radius:8px;border:1px solid #888;background:#fff}#s{padding:8px;background:#eee;border-radius:8px;font:13px monospace}pre{font-size:12px;white-space:pre-wrap}</style>
+<h3>สถานีตรวจเนื้อ (WiFi)</h3><div id=s>…</div>
+<p><button onclick="c('LED W 255')">ไฟขาว เปิด</button><button onclick="c('LED W 0')">ปิด</button><button onclick="c('ALLOFF')">ปิดไฟทั้งหมด</button>
+<p>กำลังมอเตอร์ <input id=sp type=range min=20 max=100 value=60 onchange="c('SPEED '+this.value)">
+<p><button onclick="c('ADV 20')">ไป 20 มม.</button><button onclick="c('ADV 100')">ไป 100 มม.</button><button onclick="c('ADV -20')">ถอย 20</button><button onclick="c('STOP')">หยุด</button>
+<p><button onclick="c('READ')">อ่านเซนเซอร์</button><button onclick="c('RUN')">RUN</button>
+<pre id=l></pre>
+<script>
+var K=localStorage.k||prompt('รหัส 8 หลัก (สั่ง NET ทาง USB)');localStorage.k=K;var since=0,s=document.getElementById('s'),l=document.getElementById('l');
+function c(x){fetch('/cmd?k='+K+'&c='+encodeURIComponent(x)).catch(function(){})}
+function p(){fetch('/poll?k='+K+'&since='+since).then(function(r){if(r.status==401){localStorage.k='';location.reload()}return r.json()}).then(function(j){since=j.seq;j.lines.forEach(function(t){var o;try{o=JSON.parse(t)}catch(e){return}
+if(o.ev=='status'){s.textContent='state '+o.state+' · 12V '+(o.power_ok?'ok':'ไม่มี')+' · ถาด '+(o.ir?'มี':'ว่าง')+' · กำลัง '+o.duty_pct+'%'}else l.textContent=(t+'\n'+l.textContent).slice(0,1500)})}).catch(function(){})}
+setInterval(p,500);setInterval(function(){c('STATUS')},2000);c('STATUS')
+</script>)HTML";
+
+static void netRoutes() {
+  web.on("/", HTTP_GET, []() { web.send_P(200, "text/html; charset=utf-8", PAGE); });
+  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.1\"}"); });
+  web.on("/cmd", HTTP_GET, []() {
+    if (!authed()) return;
+    String c = web.arg("c"); c.trim();
+    if (c.length() == 0 || c.length() > 80) { cors(); web.send(400, "application/json", "{\"ok\":0}"); return; }
+    handleCommand(c);
+    cors(); web.send(200, "application/json", "{\"ok\":1,\"seq\":" + String(OUT.seq) + "}");
+  });
+  web.on("/poll", HTTP_GET, []() {
+    if (!authed()) return;
+    uint32_t since = (uint32_t)web.arg("since").toInt();
+    if (since > OUT.seq) since = 0;                          // board rebooted
+    if (OUT.seq - since > OutTee::N) since = OUT.seq - OutTee::N;
+    String o = "{\"seq\":" + String(OUT.seq) + ",\"lines\":[";
+    for (uint32_t i = since; i < OUT.seq; i++) { if (i > since) o += ','; o += '"' + jesc(OUT.ring[i % OutTee::N]) + '"'; }
+    o += "]}";
+    cors(); web.send(200, "application/json", o);
+  });
+  web.onNotFound([]() { cors(); if (web.method() == HTTP_OPTIONS) web.send(204); else web.send(404, "text/plain", "not found"); });
+}
+static void netLoop() {
+  if (!net_web) { netRoutes(); web.begin(); net_web = true; }
+  web.handleClient();
+  bool sta = WiFi.status() == WL_CONNECTED;
+  if (!sta && !net_ap && net_ssid.length() && millis() - net_t0 > 15000) { startAp(); netReport(); }
+  if (sta && !net_mdns) { net_mdns = MDNS.begin("meat-station"); if (net_mdns) MDNS.addService("http", "tcp", 80); netReport(); }
 }
 
 // ------------------------------------------------------------------ host commands
@@ -173,9 +271,9 @@ static void handleCommand(String cmd) {
   int sp = cmd.indexOf(' ');
   String a1 = sp > 0 ? cmd.substring(sp + 1) : "";
   a1.trim();
-  if (up == "PING") { Serial.println("{\"ev\":\"pong\"}"); }
+  if (up == "PING") { OUT.println("{\"ev\":\"pong\"}"); }
   else if (up == "STATUS") { printStatus(); }
-  else if (up.startsWith("RUN")) { if (powerOk()) { setState(S_FEED); } else Serial.println("{\"ev\":\"error\",\"msg\":\"power off (E-stop)\"}"); }
+  else if (up.startsWith("RUN")) { if (powerOk()) { setState(S_FEED); } else OUT.println("{\"ev\":\"error\",\"msg\":\"power off (E-stop)\"}"); }
   else if (up == "STOP") { stopMove(); motorEnable(false); setState(S_IDLE); }
   else if (up.startsWith("SPEED ")) { duty_pct = constrain(a1.toFloat(), 20.0f, 100.0f); prefs.putFloat("duty", duty_pct); printStatus(); }   // motor power %
   else if (up.startsWith("DIST ")) {                          // DIST cam sen clear
@@ -185,15 +283,22 @@ static void handleCommand(String cmd) {
       D_CAM = c; D_SEN = s3; }
     printStatus();
   }
-  else if (up.startsWith("ADV ")) { if (powerOk()) { stopMove(); last_adv_mm = fabsf(a1.toFloat()); startMove(a1.toFloat()); Serial.println("{\"ev\":\"adv_start\"}"); } }
-  else if (up.startsWith("LED ")) { int s2 = a1.indexOf(' '); if (s2 > 0) { String ch = a1.substring(0, s2); ch.toUpperCase(); setLed(ch, a1.substring(s2 + 1).toInt()); Serial.println("{\"ev\":\"led_ok\"}"); } }
+  else if (up.startsWith("ADV ")) { if (powerOk()) { stopMove(); last_adv_mm = fabsf(a1.toFloat()); startMove(a1.toFloat()); OUT.println("{\"ev\":\"adv_start\"}"); } }
+  else if (up.startsWith("LED ")) { int s2 = a1.indexOf(' '); if (s2 > 0) { String ch = a1.substring(0, s2); ch.toUpperCase(); setLed(ch, a1.substring(s2 + 1).toInt()); OUT.println("{\"ev\":\"led_ok\"}"); } }
   else if (up == "ALLOFF") { allLedOff(); }
   else if (up == "READ") { readSensors(); }
   else if (up == "NEXT") { if (state == S_AT_CAM) { allLedOff(); setState(S_TO_SEN); startMove(D_SEN); } }
   else if (up.startsWith("AUTO ")) { auto_mode = a1.toInt() != 0; printStatus(); }
   else if (up.startsWith("CAL ")) { float m = a1.toFloat(); if (m > 5 && m < 2000 && last_adv_mm > 5) { k_full = constrain(k_full * m / last_adv_mm, 5.0f, 400.0f); prefs.putFloat("kfull", k_full); } printStatus(); }   // CAL <measured mm of the last ADV>
-  else if (up == "PINS") { int mv = (int)analogReadMilliVolts(PIN_ESTOP_OK); pinMode(PIN_ESTOP_OK, INPUT); Serial.printf("{\"ev\":\"pins\",\"estop_ok_mv\":%d,\"estop_ok_digital\":%d,\"ir\":%d,\"start\":%d}\n", mv, digitalRead(PIN_ESTOP_OK), digitalRead(PIN_IR), digitalRead(PIN_START)); }
-  else { Serial.println("{\"ev\":\"error\",\"msg\":\"unknown command\"}"); }
+  else if (up == "PINS") { int mv = (int)analogReadMilliVolts(PIN_ESTOP_OK); pinMode(PIN_ESTOP_OK, INPUT); OUT.printf("{\"ev\":\"pins\",\"estop_ok_mv\":%d,\"estop_ok_digital\":%d,\"ir\":%d,\"start\":%d}\n", mv, digitalRead(PIN_ESTOP_OK), digitalRead(PIN_IR), digitalRead(PIN_START)); }
+  else if (up == "NET") { netReport(); }
+  else if (up.startsWith("WIFI ")) {                           // WIFI <ssid> <password>  |  WIFI OFF
+    if (up == "WIFI OFF") { net_ssid = ""; net_pass = ""; }
+    else { int s2 = a1.indexOf(' '); net_ssid = s2 > 0 ? a1.substring(0, s2) : a1; net_pass = s2 > 0 ? a1.substring(s2 + 1) : ""; net_pass.trim(); }
+    netPrefs.putString("ssid", net_ssid); netPrefs.putString("pass", net_pass);
+    WiFi.disconnect(true); WiFi.softAPdisconnect(true); netBegin(); netReport();
+  }
+  else { OUT.println("{\"ev\":\"error\",\"msg\":\"unknown command\"}"); }
 }
 
 void setup() {
@@ -213,24 +318,30 @@ void setup() {
   have_mlx = mlx.begin();
   prefs.begin("meatqa", false);
   k_full = prefs.getFloat("kfull", k_full); duty_pct = prefs.getFloat("duty", duty_pct);
+  netPrefs.begin("meatnet", false);
+  net_ssid = netPrefs.getString("ssid", ""); net_pass = netPrefs.getString("pass", ""); net_key = netPrefs.getString("key", "");
+  if (net_key.length() != 8) { net_key = String((uint32_t)(10000000 + esp_random() % 90000000)); netPrefs.putString("key", net_key); }
+  netBegin();
   esp_timer_create_args_t args = {};
   args.callback = &ctlCallback;
   args.name = "ctl";
   esp_timer_create(&args, &ctlTimer);
   esp_timer_start_periodic(ctlTimer, 1000);
-  Serial.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.0\"}");
+  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.1\"}");
   printStatus();
+  netReport();
   if (!powerOk()) setState(S_ESTOP);
 }
 
 void loop() {
+  netLoop();
   // serial commands
   while (Serial.available()) {
     char c = (char)Serial.read();
     if (c == '\n') { handleCommand(line); line = ""; }
     else if (c != '\r' && line.length() < 80) line += c;
   }
-  if (stalled) { stalled = false; allLedOff(); Serial.println("{\"ev\":\"error\",\"msg\":\"motor stall\"}"); beep(400); setState(S_IDLE); }
+  if (stalled) { stalled = false; allLedOff(); OUT.println("{\"ev\":\"error\",\"msg\":\"motor stall\"}"); beep(400); setState(S_IDLE); }
   // E-stop / power loss: the hardware already cut the 12 V, make the firmware agree
   if (!powerOk() && state != S_ESTOP) {
     stopMove(); motorEnable(false); allLedOff(); setState(S_ESTOP); beep(200);
@@ -257,10 +368,10 @@ void loop() {
   // sequence
   switch (state) {
     case S_TO_CAM:
-      if (!moving) { setState(S_AT_CAM); Serial.printf("{\"ev\":\"at_cam\",\"id\":%lu}\n", (unsigned long)tray_id); }
+      if (!moving) { setState(S_AT_CAM); OUT.printf("{\"ev\":\"at_cam\",\"id\":%lu}\n", (unsigned long)tray_id); }
       break;
     case S_AT_CAM:
-      if (millis() - t_state > CAM_TIMEOUT_MS) { cam_timed_out = true; Serial.println("{\"ev\":\"error\",\"msg\":\"host timeout at camera\"}"); allLedOff(); setState(S_TO_SEN); startMove(D_SEN); }
+      if (millis() - t_state > CAM_TIMEOUT_MS) { cam_timed_out = true; OUT.println("{\"ev\":\"error\",\"msg\":\"host timeout at camera\"}"); allLedOff(); setState(S_TO_SEN); startMove(D_SEN); }
       break;
     case S_TO_SEN:
       if (!moving) { setState(S_AT_SEN); }
@@ -269,7 +380,7 @@ void loop() {
       if (millis() - t_state > SEN_SETTLE_MS) { readSensors(); setState(S_CLEAR); startMove(D_CLEAR); }
       break;
     case S_CLEAR:
-      if (!moving) { Serial.printf("{\"ev\":\"tray_done\",\"id\":%lu,\"cam_timeout\":%d}\n", (unsigned long)tray_id, (int)cam_timed_out); setState(S_FEED); }
+      if (!moving) { OUT.printf("{\"ev\":\"tray_done\",\"id\":%lu,\"cam_timeout\":%d}\n", (unsigned long)tray_id, (int)cam_timed_out); setState(S_FEED); }
       break;
     default: break;
   }

@@ -39,13 +39,13 @@ page('index.html', 'สถานีตรวจคุณภาพเนื้อ
 <div class="card feat"><div class="ic">🥩</div><h3>วัด marbling และสีเนื้อ</h3><p>แยกไขมันจากกล้ามเนื้อด้วยสี Lab คำนวณ % ไขมันแทรก สี L*a*b* และอัตราส่วนสีน้ำตาล</p></div>
 <div class="card feat"><div class="ic">🧪</div><h3>สัญญาณเสริม</h3><p>สเปกตรัมจุด AS7341 อุณหภูมิผิว MLX90614 แก๊ส MQ-137 และฟิล์มกะหล่ำม่วงบ่งชี้ความสด</p></div>
 <div class="card feat"><div class="ic">🔧</div><h3>ถอดประกอบง่าย</h3><p>เสาร่องสอดแผ่นอะคริลิก ฝาแม่เหล็ก ตลับกล้องสไลด์ เสียบคอนเนคเตอร์ ไม่มีสายลอย</p></div>
-<div class="card feat"><div class="ic">🎯</div><h3>หยุดตามเวลา ปรับเทียบได้</h3><p>มอเตอร์ DC เกียร์ฉาก + BTS7960 (IBT-2) คุมระยะด้วยเวลา (ไม่มีเอนโค้ดเดอร์) ปรับเทียบด้วยคำสั่ง CAL</p></div>
+<div class="card feat"><div class="ic">🎯</div><h3>หยุดตามเวลา ปรับเทียบได้</h3><p>มอเตอร์เกียร์หนอน 5840-31ZY + BTS7960 (IBT-2) คุมระยะด้วยเวลา (ไม่มีเอนโค้ดเดอร์) ปรับเทียบด้วยคำสั่ง CAL</p></div>
 <div class="card feat"><div class="ic">💸</div><h3>งบประหยัด</h3><p>อะคริลิกแผ่นเต็มตัดเอง ชิ้นส่วนพิมพ์เอง ไม่กัด PCB ใช้บอร์ดสำเร็จรูป</p></div></div></div></section>
 
 <section><div class="wrap"><h2>ภาพจากแบบ</h2><p class="sub">เรนเดอร์จาก Fusion 360</p><div class="grid">
 <div class="card"><img src="img/cu_meatpack.jpg" alt="" loading="lazy"><div class="b"><h3>แพ็กเนื้อวัว</h3><p>ถาดโฟม 65×90 มม. แผ่นซับ สเต็ก ฟิล์ม สติกเกอร์ ขนาดตามมุมมองกล้อง</p></div></div>
 <div class="card"><img src="img/cu_tunnel_open.jpg" alt="" loading="lazy"><div class="b"><h3>อุโมงค์ปิดแสง</h3><p>เสาพิมพ์มีร่องสอดแผ่นอะคริลิกดำ ตลับกล้องหางเหยี่ยว</p></div></div>
-<div class="card"><img src="img/cu_drive.jpg" alt="" loading="lazy"><div class="b"><h3>ชุดขับ</h3><p>มอเตอร์ DC เกียร์ฉาก เอนโค้ดเดอร์ รางไวร์ดักท์ 20×20</p></div></div>
+<div class="card"><img src="img/cu_drive.jpg" alt="" loading="lazy"><div class="b"><h3>ชุดขับ</h3><p>มอเตอร์เกียร์หนอน 5840-31ZY + คัปปลิ้ง 8→8</p></div></div>
 <div class="card"><img src="img/cu_controller.jpg" alt="" loading="lazy"><div class="b"><h3>กล่องควบคุม</h3><p>อะคริลิกใส เสาพิมพ์ แผงสอดร่อง ฝาแม่เหล็ก</p></div></div>
 <div class="card"><img src="img/cu_mains.jpg" alt="" loading="lazy"><div class="b"><h3>ไฟเข้าเครื่อง</h3><p>ช่อง IEC C14 มีฟิวส์+สวิตช์ สาย AC ปลั๊กไทย</p></div></div>
 <div class="card"><img src="img/cu_blocks.jpg" alt="" loading="lazy"><div class="b"><h3>ลูกกลิ้งและแท่นลูกปืน</h3><p>ลูกกลิ้งพิมพ์ 608ZZ ยึดบนรางด้วย M5 + T-nut</p></div></div></div></div></section>
@@ -234,7 +234,7 @@ page('assembly.html', 'คู่มือประกอบ — สถานี�
 
 # ---------------------------------------------------------------- wiring page
 sheets = [('01_power', 'หน้า 1 ไฟเข้าเครื่องและไฟ 12 V', 'ช่องรับไฟ C14 → แหล่งจ่าย 12 V → ปุ่มหยุดฉุกเฉิน → บัค 5 V · ไฟบ้านต้องให้ครูหรือช่างไฟตรวจก่อนเสียบปลั๊ก'),
-          ('02_motor', 'หน้า 2 มอเตอร์และตัวขับ BTS7960', 'ESP32 สั่ง PWM เข้า BTS7960 ขับมอเตอร์ JGY370 และ(ไม่มีเอนโค้ดเดอร์ คุมระยะด้วยเวลา)'),
+          ('02_motor', 'หน้า 2 มอเตอร์และตัวขับ BTS7960', 'ESP32 สั่ง PWM เข้า BTS7960 ขับมอเตอร์ 5840-31ZY (ไม่มีเอนโค้ดเดอร์ คุมระยะด้วยเวลา)'),
           ('03_inputs', 'หน้า 3 เซนเซอร์ตรวจถาด ปุ่ม START และ ESTOP_OK', 'ตัวแบ่งแรงดัน 100 kΩ / 33 kΩ ทำให้ขา GPIO33 ได้ ≈ 3.0 V ไม่เกินพิกัด'),
           ('04_lights', 'หน้า 4 ไฟ LED ขาวผ่านรีเลย์ 1 ช่อง', 'เปิด/ปิดด้วยรีเลย์ ขา GPIO16'),
           ('05_sensors', 'หน้า 5 เซนเซอร์ I²C แก๊ส และบัซเซอร์', 'AS7341 + MLX90614 ใช้ SDA/SCL ร่วมกัน · MQ-137 ผ่านตัวแบ่งแรงดัน')]
