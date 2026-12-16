@@ -192,7 +192,7 @@ static bool net_ap = false, net_mdns = false, net_web = false;
 static uint32_t net_t0 = 0;
 static void handleCommand(String cmd);
 
-static String apName() { uint8_t m[6]; WiFi.macAddress(m); char b[24]; snprintf(b, sizeof b, "MeatStation-%02X%02X", m[4], m[5]); return String(b); }
+static String apName() { uint64_t m = ESP.getEfuseMac(); char b[24]; snprintf(b, sizeof b, "MeatStation-%02X%02X", (unsigned)((m >> 32) & 0xFF), (unsigned)((m >> 40) & 0xFF)); return String(b); }
 static void netReport() {
   bool sta = WiFi.status() == WL_CONNECTED;
   OUT.printf("{\"ev\":\"net\",\"mode\":\"%s\",\"ssid\":\"%s\",\"ip\":\"%s\",\"ap\":\"%s\",\"key\":\"%s\",\"rssi\":%d}\n",
