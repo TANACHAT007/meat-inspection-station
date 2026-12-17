@@ -76,7 +76,13 @@ static uint32_t run_ms = 0;
 static float last_adv_mm = 0;
 static const float RAMP_PER_MS = 1023.0f / 250.0f;   // 0 → full in 250 ms
 static const float DUTY_MIN = 60;                    // stiction compensation
-static const uint32_t FOREVER_MAX_MS = 120000;       // safety: a continuous run (JOG) never lasts longer than this (and needs the link watchdog to stay fed)
+static const uint32_t FOREVER_MAX_MS = 30000;        // safety: a continuous run (JOG) never lasts longer than this (and needs the link watchdog to stay fed)
+static const float MAX_DUTY_PCT = 60.0f;             // hard ceiling for the motor power: 12 V / 3 ohm = ~4 A stalled, 60 % keeps the average near 2.4 A (fits a 3 A driver)
+static const float JOG_DUTY_PCT = 50.0f;             // continuous run is limited even lower
+static const int32_t MOVE_MAX_MS = 15000;            // no single timed move may run longer than this
+static float heat = 0;                               // motor duty-time budget: rises with duty, decays when idle; > HEAT_TRIP stops the motor until it cools
+static const float HEAT_TRIP = 25.0f, HEAT_OK = 8.0f, HEAT_DECAY = 0.3f;   // per second (100 % duty = +1/s, so ~36 s at 100 %, ~83 s at 60 %)
+static bool cooling = false;
 
 static inline void drvEnable(bool on) { digitalWrite(PIN_EN, on ? HIGH : LOW); }
 static inline void motorStop() { ledcWrite(PIN_PWM, 0); ledcWrite(PIN_DIR, 0); drvEnable(false); }
@@ -99,7 +105,8 @@ static void ctlCallback(void *) {          // runs every 1 ms
   if (!motor_on) { cur_duty = 0; out_duty = 0; motorStop(); return; }
   float target = 0;
   if (moving) {
-    target = move_dir * duty_pct / 100.0f * 1000.0f;
+    float d = min(duty_pct, run_forever ? JOG_DUTY_PCT : MAX_DUTY_PCT);
+    target = move_dir * d / 100.0f * 1000.0f;
     if (run_forever) { if (++run_ms > FOREVER_MAX_MS) { moving = false; run_forever = false; } }
     else {
       if (move_ms_left > 0) move_ms_left--;
@@ -114,10 +121,11 @@ static void ctlCallback(void *) {          // runs every 1 ms
 
 static void startMove(float mm, bool forever = false) {
   if (moving) return;
+  if (cooling) { OUT.println("{\"ev\":\"error\",\"msg\":\"motor cooling down\"}"); return; }
   motor_on = true; stalled = false; run_ms = 0;
   run_forever = forever;
   move_dir = mm < 0 ? -1 : 1;
-  move_ms_left = forever ? 0 : (int32_t)(fabsf(mm) / speedNow() * 1000.0f) + RAMP_MS;   // + RAMP_MS: the soft start and soft stop each lose about half a ramp of travel
+  move_ms_left = forever ? 0 : min((int32_t)(fabsf(mm) / speedNow() * 1000.0f) + RAMP_MS, MOVE_MAX_MS);   // + RAMP_MS: the soft start and soft stop each lose about half a ramp of travel
   moving = true;
 }
 
@@ -248,7 +256,7 @@ setInterval(p,500);setInterval(function(){c('STATUS')},2000);c('STATUS')
 
 static void netRoutes() {
   web.on("/", HTTP_GET, []() { web.send_P(200, "text/html; charset=utf-8", PAGE); });
-  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.5\",\"safe\":1}"); });
+  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.6\",\"safe\":1}"); });
   web.on("/cmd", HTTP_GET, []() {
     if (!authed()) return;
     String c = web.arg("c"); c.trim();
@@ -301,7 +309,7 @@ static void handleCommand(String cmd) {
   else if (up == "STATUS") { printStatus(); }
   else if (up.startsWith("RUN")) { if (powerOk()) { link_run = true; ir_armed = false; ir_clear_t = 0; setState(S_FEED); } else OUT.println("{\"ev\":\"error\",\"msg\":\"power off (E-stop)\"}"); }
   else if (up == "STOP") { stopMove(); motorEnable(false); link_run = false; setState(S_IDLE); }
-  else if (up.startsWith("SPEED ")) { duty_pct = constrain(a1.toFloat(), 20.0f, 100.0f); prefs.putFloat("duty", duty_pct); printStatus(); }   // motor power %
+  else if (up.startsWith("SPEED ")) { duty_pct = constrain(a1.toFloat(), 20.0f, MAX_DUTY_PCT); prefs.putFloat("duty", duty_pct); printStatus(); }   // motor power %
   else if (up.startsWith("DIST ")) {                          // DIST cam sen clear
     float c = a1.toFloat(); int s2 = a1.indexOf(' ');
     if (s2 > 0) { String r = a1.substring(s2 + 1); r.trim(); float s3 = r.toFloat(); int s4 = r.indexOf(' ');
@@ -350,7 +358,7 @@ void setup() {
   if (have_as) { as7341.setATIME(100); as7341.setASTEP(999); as7341.setGain(AS7341_GAIN_64X); }
   have_mlx = mlx.begin();
   prefs.begin("meatqa", false);
-  k_full = prefs.getFloat("kfull", k_full); duty_pct = prefs.getFloat("duty", duty_pct);
+  k_full = prefs.getFloat("kfull", k_full); duty_pct = min(prefs.getFloat("duty", duty_pct), MAX_DUTY_PCT);
   netPrefs.begin("meatnet", false);
   net_ssid = netPrefs.getString("ssid", ""); net_pass = netPrefs.getString("pass", ""); net_key = netPrefs.getString("key", "");
   net_ssid2 = netPrefs.getString("ssid2", ""); net_pass2 = netPrefs.getString("pass2", "");
@@ -361,7 +369,7 @@ void setup() {
   args.name = "ctl";
   esp_timer_create(&args, &ctlTimer);
   esp_timer_start_periodic(ctlTimer, 1000);
-  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.5\"}");
+  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.6\"}");
   printStatus();
   netReport();
   if (!powerOk()) setState(S_ESTOP);
@@ -375,6 +383,10 @@ void loop() {
     if (c == '\n') { handleCommand(line); line = ""; }
     else if (c != '\r' && line.length() < 80) line += c;
   }
+  { static uint32_t t_heat = 0; uint32_t nowh = millis();            // motor duty-time budget (replaces the missing encoder/current sense)
+    if (nowh - t_heat >= 100) { t_heat = nowh; float f = fabsf(out_duty) / 1023.0f; heat = max(0.0f, heat + (f - HEAT_DECAY) * 0.1f);
+      if (!cooling && heat > HEAT_TRIP) { cooling = true; stopMove(); link_run = false; OUT.println("{\"ev\":\"error\",\"msg\":\"motor overheat guard: stopped, cooling\"}"); }
+      else if (cooling && heat < HEAT_OK) { cooling = false; OUT.println("{\"ev\":\"info\",\"msg\":\"motor cooled\"}"); } } }
   if (stalled) { stalled = false; allLedOff(); OUT.println("{\"ev\":\"error\",\"msg\":\"motor stall\"}"); beep(400); setState(S_IDLE); }
   // E-stop / power loss: the hardware already cut the 12 V, make the firmware agree
   if (!powerOk() && state != S_ESTOP) {
