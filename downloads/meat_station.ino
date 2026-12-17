@@ -37,6 +37,7 @@ enum State { S_IDLE, S_FEED, S_TO_CAM, S_AT_CAM, S_TO_SEN, S_AT_SEN, S_CLEAR, S_
 
 // ------------------------------------------------------------------ pins (ESP32-DevKitC)
 static const int PIN_PWM = 26;       // BTS7960 RPWM (forward, 20 kHz)
+static const int PIN_EN = 25;        // BTS7960 R_EN + L_EN (tied together) with 10 k pull-down to GND: the driver is OFF unless this pin is driven HIGH (no effect if R_EN/L_EN are still wired to +5 V)
 static const int PIN_DIR = 27;       // BTS7960 LPWM (reverse, 20 kHz)
 static const int PIN_IR = 34;        // E18-D80NK open-collector output + 10 k pull-up to 3V3 (input-only pin), LOW = object present
 static const int PIN_START = 32;     // START button to GND (internal pull-up)
@@ -77,10 +78,12 @@ static const float RAMP_PER_MS = 1023.0f / 250.0f;   // 0 → full in 250 ms
 static const float DUTY_MIN = 60;                    // stiction compensation
 static const uint32_t FOREVER_MAX_MS = 120000;       // safety: a continuous run (JOG) never lasts longer than this (and needs the link watchdog to stay fed)
 
-static inline void motorStop() { ledcWrite(PIN_PWM, 0); ledcWrite(PIN_DIR, 0); }
+static inline void drvEnable(bool on) { digitalWrite(PIN_EN, on ? HIGH : LOW); }
+static inline void motorStop() { ledcWrite(PIN_PWM, 0); ledcWrite(PIN_DIR, 0); drvEnable(false); }
 
 static void motorWrite(float u) {          // u: signed duty, -1023..1023
   last_duty = u;
+  drvEnable(true);
   float m = fabsf(u);
   if (m < 1) { motorStop(); return; }
   m = constrain(m + DUTY_MIN, 0.0f, 1023.0f);
@@ -154,7 +157,8 @@ static void beep(int ms) { digitalWrite(PIN_BUZZER, HIGH); delay(ms); digitalWri
 static bool irActive() { return digitalRead(PIN_IR) == LOW; }
 static bool powerOk() { return digitalRead(PIN_ESTOP_OK) == HIGH; }
 
-static void relayWrite(bool on) { digitalWrite(PIN_LED_W, (on != RELAY_ACTIVE_LOW) ? HIGH : LOW); }
+static bool led_on = false;
+static void relayWrite(bool on) { led_on = on; digitalWrite(PIN_LED_W, (on != RELAY_ACTIVE_LOW) ? HIGH : LOW); }
 static void setLed(const String &ch, int v) {
   v = constrain(v, 0, 255);
   if (ch == "W") relayWrite(v > 0);
@@ -184,9 +188,9 @@ static void readSensors() {
 }
 
 static void printStatus() {
-  OUT.printf("{\"ev\":\"status\",\"state\":\"%s\",\"id\":%lu,\"moving\":%d,\"ir\":%d,\"power_ok\":%d,\"k_full\":%.1f,\"duty_pct\":%.0f,\"speed\":%.1f,\"d_cam\":%.1f,\"d_sen\":%.1f,\"d_clear\":%.1f,\"as7341\":%d,\"mlx90614\":%d,\"auto\":%d}\n",
+  OUT.printf("{\"ev\":\"status\",\"state\":\"%s\",\"id\":%lu,\"moving\":%d,\"ir\":%d,\"power_ok\":%d,\"k_full\":%.1f,\"duty_pct\":%.0f,\"speed\":%.1f,\"d_cam\":%.1f,\"d_sen\":%.1f,\"d_clear\":%.1f,\"as7341\":%d,\"mlx90614\":%d,\"auto\":%d,\"led\":%d}\n",
                 stateName(state), (unsigned long)tray_id, (int)moving, (int)irActive(), (int)powerOk(), k_full, duty_pct, speedNow(),
-                D_CAM, D_SEN, D_CLEAR, (int)have_as, (int)have_mlx, (int)auto_mode);
+                D_CAM, D_SEN, D_CLEAR, (int)have_as, (int)have_mlx, (int)auto_mode, (int)led_on);
 }
 
 // ------------------------------------------------------------------ WiFi link (optional; USB serial keeps working at the same time)
@@ -244,7 +248,7 @@ setInterval(p,500);setInterval(function(){c('STATUS')},2000);c('STATUS')
 
 static void netRoutes() {
   web.on("/", HTTP_GET, []() { web.send_P(200, "text/html; charset=utf-8", PAGE); });
-  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.3\",\"safe\":1}"); });
+  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.5\",\"safe\":1}"); });
   web.on("/cmd", HTTP_GET, []() {
     if (!authed()) return;
     String c = web.arg("c"); c.trim();
@@ -329,6 +333,7 @@ static void handleCommand(String cmd) {
 }
 
 void setup() {
+  pinMode(PIN_EN, OUTPUT); digitalWrite(PIN_EN, LOW);                                                                 // driver disabled first of all
   pinMode(PIN_PWM, OUTPUT); digitalWrite(PIN_PWM, LOW); pinMode(PIN_DIR, OUTPUT); digitalWrite(PIN_DIR, LOW);   // driver inputs LOW first, before anything else can take time
   Serial.begin(115200);
   ledcAttach(PIN_PWM, 20000, 10);
@@ -356,7 +361,7 @@ void setup() {
   args.name = "ctl";
   esp_timer_create(&args, &ctlTimer);
   esp_timer_start_periodic(ctlTimer, 1000);
-  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.3\"}");
+  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.5\"}");
   printStatus();
   netReport();
   if (!powerOk()) setState(S_ESTOP);

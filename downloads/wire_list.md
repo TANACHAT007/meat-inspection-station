@@ -18,8 +18,8 @@
 | 12 | E5.J7.2 | M1.J20.2 | white | M− → M− มอเตอร์ | AWG20 |
 | 13 | GPIO26 | E5.J5.1 | yellow | GPIO26 → RPWM |  |
 | 14 | GPIO27 | E5.J5.2 | yellow | GPIO27 → LPWM |  |
-| 15 | J12.5V | E5.J5.3 | orange | +5 V → R_EN |  |
-| 16 | J12.5V | E5.J5.4 | orange | +5 V → L_EN |  |
+| 15 | E4.GPIO25 | E5.J5.3 | yellow | GPIO25 → R_EN (EN ต่อรวม R_EN+L_EN) |  |
+| 16 | E4.GPIO25 | E5.J5.4 | yellow | GPIO25 → L_EN |  |
 | 17 | J12.5V | E5.J5.7 | orange | +5 V → VCC |  |
 | 18 | J12.GND | E5.J5.8 | black | GND → GND |  |
 | 19 | J12.12V | E5.J6.1 | red | +12 V → B+ | AWG18 |
@@ -50,5 +50,12 @@
 | 65 | S3.J42.4 | R4.1 | yellow | AO → R4 |  |
 | 66 | R4.2 | E4.' + PIN['35'] | yellow | จุดกลาง → GPIO35 |  |
 | 67 | R4.2 | R5.1 | yellow | R4 → R5 |  |
+
+| 80 | E5.J5.1 | R6.1 | yellow | RPWM → R6 (10 kΩ ดึงลง) |  |
+| 81 | R6.2 | J12.GND | black | R6 → GND |  |
+| 82 | E5.J5.2 | R7.1 | yellow | LPWM → R7 (10 kΩ ดึงลง) |  |
+| 83 | R7.2 | J12.GND | black | R7 → GND |  |
+| 84 | E5.J5.3 | R8.1 | yellow | EN → R8 (10 kΩ ดึงลง) |  |
+| 85 | R8.2 | J12.GND | black | R8 → GND |  |
 
 สายเบอร์ 60–77 ในหน้า 5 และสายแจกไฟ (+12 V, +5 V, GND) ในหน้า 4–5 เป็นป้ายปลายสาย ต่อไปที่ราง/ขาไฟตามชื่อ (ดูภาพ)
