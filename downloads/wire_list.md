@@ -22,7 +22,7 @@
 | 16 | E4.GPIO25 | E5.J5.4 | yellow | GPIO25 → L_EN |  |
 | 17 | J12.5V | E5.J5.7 | orange | +5 V → VCC |  |
 | 18 | J12.GND | E5.J5.8 | black | GND → GND |  |
-| 19 | J12.12V | E5.J6.1 | red | +12 V → B+ | AWG18 |
+| 19 | J12.12V | F1.in | red | +12 V → ฟิวส์ 4 A | AWG18 |
 | 20 | J12.GND2 | E5.J6.2 | black | GND → B− | AWG18 |
 | 25 | GPIOGND | J12.GND | black | GND · ESP32 → GND ร่วม |  |
 | 26 | J12.5V | E9.BN | brown | +5 V → BN |  |
@@ -51,6 +51,9 @@
 | 66 | R4.2 | E4.' + PIN['35'] | yellow | จุดกลาง → GPIO35 |  |
 | 67 | R4.2 | R5.1 | yellow | R4 → R5 |  |
 
+| 86 | F1.out | E5.J6.1 | red | ฟิวส์ → B+ | AWG18 |
+| 87 | C1.+ | E5.J6.1 | red | ตัวเก็บประจุ 1000 µF + → B+ |  |
+| 88 | C1.- | E5.J6.2 | black | ตัวเก็บประจุ − → B− |  |
 | 80 | E5.J5.1 | R6.1 | yellow | RPWM → R6 (10 kΩ ดึงลง) |  |
 | 81 | R6.2 | J12.GND | black | R6 → GND |  |
 | 82 | E5.J5.2 | R7.1 | yellow | LPWM → R7 (10 kΩ ดึงลง) |  |
