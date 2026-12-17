@@ -75,7 +75,7 @@ static uint32_t run_ms = 0;
 static float last_adv_mm = 0;
 static const float RAMP_PER_MS = 1023.0f / 250.0f;   // 0 → full in 250 ms
 static const float DUTY_MIN = 60;                    // stiction compensation
-static const uint32_t FOREVER_MAX_MS = 30000;        // safety: free-run (FEED) never lasts longer than this
+static const uint32_t FOREVER_MAX_MS = 120000;       // safety: a continuous run (JOG) never lasts longer than this (and needs the link watchdog to stay fed)
 
 static inline void motorStop() { ledcWrite(PIN_PWM, 0); ledcWrite(PIN_DIR, 0); }
 
@@ -90,16 +90,23 @@ static void motorWrite(float u) {          // u: signed duty, -1023..1023
 
 static float speedNow() { return max(1.0f, k_full * duty_pct / 100.0f); }   // mm/s at the current duty
 
+static float out_duty = 0;                           // second smoothing stage (rounds the corners of the trapezoid → S-curve)
+static const int32_t RAMP_MS = 250;
 static void ctlCallback(void *) {          // runs every 1 ms
-  if (!motor_on) { cur_duty = 0; motorStop(); return; }
+  if (!motor_on) { cur_duty = 0; out_duty = 0; motorStop(); return; }
   float target = 0;
   if (moving) {
     target = move_dir * duty_pct / 100.0f * 1000.0f;
     if (run_forever) { if (++run_ms > FOREVER_MAX_MS) { moving = false; run_forever = false; } }
-    else if (--move_ms_left <= 0) { moving = false; cur_duty = 0; motorStop(); return; }
+    else {
+      if (move_ms_left > 0) move_ms_left--;
+      if (move_ms_left <= RAMP_MS) target = 0;                       // brake early so the belt comes to rest softly at the end
+      if (move_ms_left == 0 && fabsf(cur_duty) < 1.0f && fabsf(out_duty) < 2.0f) { moving = false; cur_duty = 0; out_duty = 0; motorStop(); return; }
+    }
   }
   if (cur_duty < target) cur_duty = min(cur_duty + RAMP_PER_MS, target); else if (cur_duty > target) cur_duty = max(cur_duty - RAMP_PER_MS, target);
-  motorWrite(cur_duty);
+  out_duty += (cur_duty - out_duty) * 0.03f;                         // ≈ 33 ms smoothing
+  motorWrite(out_duty);
 }
 
 static void startMove(float mm, bool forever = false) {
@@ -107,14 +114,14 @@ static void startMove(float mm, bool forever = false) {
   motor_on = true; stalled = false; run_ms = 0;
   run_forever = forever;
   move_dir = mm < 0 ? -1 : 1;
-  move_ms_left = forever ? 0 : (int32_t)(fabsf(mm) / speedNow() * 1000.0f);
+  move_ms_left = forever ? 0 : (int32_t)(fabsf(mm) / speedNow() * 1000.0f) + RAMP_MS;   // + RAMP_MS: the soft start and soft stop each lose about half a ramp of travel
   moving = true;
 }
 
 static void stopMove() {
-  moving = false; run_forever = false; cur_duty = 0; motorStop();
+  moving = false; run_forever = false; cur_duty = 0; out_duty = 0; motorStop();      // STOP is immediate (safety), not eased
 }
-static void motorEnable(bool on) { motor_on = on; if (!on) { cur_duty = 0; motorStop(); } }
+static void motorEnable(bool on) { motor_on = on; if (!on) { cur_duty = 0; out_duty = 0; motorStop(); } }
 
 // ------------------------------------------------------------------ sensors
 static Adafruit_AS7341 as7341;
@@ -237,7 +244,7 @@ setInterval(p,500);setInterval(function(){c('STATUS')},2000);c('STATUS')
 
 static void netRoutes() {
   web.on("/", HTTP_GET, []() { web.send_P(200, "text/html; charset=utf-8", PAGE); });
-  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.2\",\"safe\":1}"); });
+  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.3\",\"safe\":1}"); });
   web.on("/cmd", HTTP_GET, []() {
     if (!authed()) return;
     String c = web.arg("c"); c.trim();
@@ -298,6 +305,10 @@ static void handleCommand(String cmd) {
       D_CAM = c; D_SEN = s3; }
     printStatus();
   }
+  else if (up == "JOG" || up.startsWith("JOG ")) {            // JOG [1|-1] = turn the belt continuously until STOP / link lost / 120 s
+    if (powerOk()) { stopMove(); link_run = true; startMove(a1.toInt() < 0 ? -1.0f : 1.0f, true); OUT.println("{\"ev\":\"jog_start\"}"); }
+    else OUT.println("{\"ev\":\"error\",\"msg\":\"power off (E-stop)\"}");
+  }
   else if (up.startsWith("ADV ")) { if (powerOk()) { stopMove(); float mm = constrain(a1.toFloat(), -500.0f, 500.0f); last_adv_mm = fabsf(mm); startMove(mm); OUT.println("{\"ev\":\"adv_start\"}"); } }   // max 500 mm per command
   else if (up.startsWith("LED ")) { int s2 = a1.indexOf(' '); if (s2 > 0) { String ch = a1.substring(0, s2); ch.toUpperCase(); setLed(ch, a1.substring(s2 + 1).toInt()); OUT.println("{\"ev\":\"led_ok\"}"); } }
   else if (up == "ALLOFF") { allLedOff(); }
@@ -345,7 +356,7 @@ void setup() {
   args.name = "ctl";
   esp_timer_create(&args, &ctlTimer);
   esp_timer_start_periodic(ctlTimer, 1000);
-  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.2\"}");
+  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.3\"}");
   printStatus();
   netReport();
   if (!powerOk()) setState(S_ESTOP);
@@ -378,7 +389,7 @@ void loop() {
     }
   }
   // link watchdog: host/web started a run but stopped talking → stop everything
-  if (link_run && state != S_IDLE && state != S_ESTOP && millis() - last_cmd_ms > LINK_TIMEOUT_MS) {
+  if (link_run && ((state != S_IDLE && state != S_ESTOP) || moving) && millis() - last_cmd_ms > LINK_TIMEOUT_MS) {
     stopMove(); motorEnable(false); allLedOff(); link_run = false; setState(S_IDLE);
     OUT.println("{\"ev\":\"error\",\"msg\":\"link lost: stopped\"}"); beep(150);
   }
