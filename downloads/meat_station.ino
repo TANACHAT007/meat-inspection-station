@@ -187,7 +187,8 @@ static void printStatus() {
 // The 8-digit KEY (print it with `NET` over USB) is the hotspot password AND the access key of every HTTP call.  This is a simple shared secret on a local network, not real security.
 static WebServer web(80);
 static Preferences netPrefs;
-static String net_key, net_ssid, net_pass;
+static String net_key, net_ssid, net_pass, net_ssid2, net_pass2;
+static int net_slot = 0, net_tries = 0;
 static bool net_ap = false, net_mdns = false, net_web = false;
 static uint32_t net_t0 = 0;
 static void handleCommand(String cmd);
@@ -200,11 +201,13 @@ static void netReport() {
              sta ? WiFi.localIP().toString().c_str() : (net_ap ? WiFi.softAPIP().toString().c_str() : ""),
              net_ap ? apName().c_str() : "", net_key.c_str(), sta ? WiFi.RSSI() : 0);
 }
-static void startAp() { WiFi.mode(net_ssid.length() ? WIFI_AP_STA : WIFI_AP); WiFi.softAP(apName().c_str(), net_key.c_str()); net_ap = true; }
+static void startAp() { WiFi.mode((net_ssid.length() || net_ssid2.length()) ? WIFI_AP_STA : WIFI_AP); WiFi.softAP(apName().c_str(), net_key.c_str()); net_ap = true; }
 static void netBegin() {
   net_ap = false; net_mdns = false; net_t0 = millis();
   WiFi.persistent(false); WiFi.setHostname("meat-station");
+  net_slot = 0; net_tries = 0;
   if (net_ssid.length()) { WiFi.mode(WIFI_STA); WiFi.begin(net_ssid.c_str(), net_pass.c_str()); }
+  else if (net_ssid2.length()) { net_slot = 1; WiFi.mode(WIFI_STA); WiFi.begin(net_ssid2.c_str(), net_pass2.c_str()); }
   else startAp();
 }
 static void cors() {
@@ -234,7 +237,7 @@ setInterval(p,500);setInterval(function(){c('STATUS')},2000);c('STATUS')
 
 static void netRoutes() {
   web.on("/", HTTP_GET, []() { web.send_P(200, "text/html; charset=utf-8", PAGE); });
-  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.1\"}"); });
+  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.2\",\"safe\":1}"); });
   web.on("/cmd", HTTP_GET, []() {
     if (!authed()) return;
     String c = web.arg("c"); c.trim();
@@ -258,23 +261,35 @@ static void netLoop() {
   if (!net_web) { netRoutes(); web.begin(); net_web = true; }
   web.handleClient();
   bool sta = WiFi.status() == WL_CONNECTED;
-  if (!sta && !net_ap && net_ssid.length() && millis() - net_t0 > 15000) { startAp(); netReport(); }
+  if (!sta && !net_ap && (net_ssid.length() || net_ssid2.length()) && millis() - net_t0 > 10000) {   // 10 s per network, then the other one, then the hotspot
+    int n = (net_ssid.length() ? 1 : 0) + (net_ssid2.length() ? 1 : 0);
+    if (++net_tries >= n * 2) { startAp(); netReport(); }
+    else if (n == 2) { net_slot ^= 1; const String &a = net_slot ? net_ssid2 : net_ssid; const String &b = net_slot ? net_pass2 : net_pass; WiFi.disconnect(); WiFi.begin(a.c_str(), b.c_str()); net_t0 = millis(); }
+    else { WiFi.disconnect(); WiFi.begin((net_ssid.length() ? net_ssid : net_ssid2).c_str(), (net_ssid.length() ? net_pass : net_pass2).c_str()); net_t0 = millis(); }
+  }
   if (sta && !net_mdns) { net_mdns = MDNS.begin("meat-station"); if (net_mdns) MDNS.addService("http", "tcp", 80); netReport(); }
 }
 
 // ------------------------------------------------------------------ host commands
 static String line;
+// ---- safety: a move that came from the host / web (RUN) is only allowed while commands keep arriving (PING / STATUS every ≤ 2.5 s)
+static const uint32_t LINK_TIMEOUT_MS = 6000;
+static uint32_t last_cmd_ms = 0;
+static bool link_run = false;
+static bool ir_armed = false;             // a tray edge counts only after the beam was seen clear for 300 ms (an unplugged / floating sensor never arms)
+static uint32_t ir_clear_t = 0;
 static void handleCommand(String cmd) {
   cmd.trim();
   if (!cmd.length()) return;
+  last_cmd_ms = millis();
   String up = cmd; up.toUpperCase();
   int sp = cmd.indexOf(' ');
   String a1 = sp > 0 ? cmd.substring(sp + 1) : "";
   a1.trim();
   if (up == "PING") { OUT.println("{\"ev\":\"pong\"}"); }
   else if (up == "STATUS") { printStatus(); }
-  else if (up.startsWith("RUN")) { if (powerOk()) { setState(S_FEED); } else OUT.println("{\"ev\":\"error\",\"msg\":\"power off (E-stop)\"}"); }
-  else if (up == "STOP") { stopMove(); motorEnable(false); setState(S_IDLE); }
+  else if (up.startsWith("RUN")) { if (powerOk()) { link_run = true; ir_armed = false; ir_clear_t = 0; setState(S_FEED); } else OUT.println("{\"ev\":\"error\",\"msg\":\"power off (E-stop)\"}"); }
+  else if (up == "STOP") { stopMove(); motorEnable(false); link_run = false; setState(S_IDLE); }
   else if (up.startsWith("SPEED ")) { duty_pct = constrain(a1.toFloat(), 20.0f, 100.0f); prefs.putFloat("duty", duty_pct); printStatus(); }   // motor power %
   else if (up.startsWith("DIST ")) {                          // DIST cam sen clear
     float c = a1.toFloat(); int s2 = a1.indexOf(' ');
@@ -283,7 +298,7 @@ static void handleCommand(String cmd) {
       D_CAM = c; D_SEN = s3; }
     printStatus();
   }
-  else if (up.startsWith("ADV ")) { if (powerOk()) { stopMove(); last_adv_mm = fabsf(a1.toFloat()); startMove(a1.toFloat()); OUT.println("{\"ev\":\"adv_start\"}"); } }
+  else if (up.startsWith("ADV ")) { if (powerOk()) { stopMove(); float mm = constrain(a1.toFloat(), -500.0f, 500.0f); last_adv_mm = fabsf(mm); startMove(mm); OUT.println("{\"ev\":\"adv_start\"}"); } }   // max 500 mm per command
   else if (up.startsWith("LED ")) { int s2 = a1.indexOf(' '); if (s2 > 0) { String ch = a1.substring(0, s2); ch.toUpperCase(); setLed(ch, a1.substring(s2 + 1).toInt()); OUT.println("{\"ev\":\"led_ok\"}"); } }
   else if (up == "ALLOFF") { allLedOff(); }
   else if (up == "READ") { readSensors(); }
@@ -293,15 +308,17 @@ static void handleCommand(String cmd) {
   else if (up == "PINS") { int mv = (int)analogReadMilliVolts(PIN_ESTOP_OK); pinMode(PIN_ESTOP_OK, INPUT); OUT.printf("{\"ev\":\"pins\",\"estop_ok_mv\":%d,\"estop_ok_digital\":%d,\"ir\":%d,\"start\":%d}\n", mv, digitalRead(PIN_ESTOP_OK), digitalRead(PIN_IR), digitalRead(PIN_START)); }
   else if (up == "NET") { netReport(); }
   else if (up.startsWith("WIFI ")) {                           // WIFI <ssid> <password>  |  WIFI OFF
-    if (up == "WIFI OFF") { net_ssid = ""; net_pass = ""; }
+    if (up == "WIFI OFF") { net_ssid = ""; net_pass = ""; net_ssid2 = ""; net_pass2 = ""; }
+    else if (up.startsWith("WIFI 2 ")) { String r = a1.substring(2); r.trim(); int s2 = r.indexOf(' '); net_ssid2 = s2 > 0 ? r.substring(0, s2) : r; net_pass2 = s2 > 0 ? r.substring(s2 + 1) : ""; net_pass2.trim(); }   // WIFI 2 <ssid> <password> = second network
     else { int s2 = a1.indexOf(' '); net_ssid = s2 > 0 ? a1.substring(0, s2) : a1; net_pass = s2 > 0 ? a1.substring(s2 + 1) : ""; net_pass.trim(); }
-    netPrefs.putString("ssid", net_ssid); netPrefs.putString("pass", net_pass);
+    netPrefs.putString("ssid", net_ssid); netPrefs.putString("pass", net_pass); netPrefs.putString("ssid2", net_ssid2); netPrefs.putString("pass2", net_pass2);
     WiFi.disconnect(true); WiFi.softAPdisconnect(true); netBegin(); netReport();
   }
   else { OUT.println("{\"ev\":\"error\",\"msg\":\"unknown command\"}"); }
 }
 
 void setup() {
+  pinMode(PIN_PWM, OUTPUT); digitalWrite(PIN_PWM, LOW); pinMode(PIN_DIR, OUTPUT); digitalWrite(PIN_DIR, LOW);   // driver inputs LOW first, before anything else can take time
   Serial.begin(115200);
   ledcAttach(PIN_PWM, 20000, 10);
   ledcAttach(PIN_DIR, 20000, 10);
@@ -320,6 +337,7 @@ void setup() {
   k_full = prefs.getFloat("kfull", k_full); duty_pct = prefs.getFloat("duty", duty_pct);
   netPrefs.begin("meatnet", false);
   net_ssid = netPrefs.getString("ssid", ""); net_pass = netPrefs.getString("pass", ""); net_key = netPrefs.getString("key", "");
+  net_ssid2 = netPrefs.getString("ssid2", ""); net_pass2 = netPrefs.getString("pass2", "");
   if (net_key.length() != 8) { net_key = String((uint32_t)(10000000 + esp_random() % 90000000)); netPrefs.putString("key", net_key); }
   netBegin();
   esp_timer_create_args_t args = {};
@@ -327,7 +345,7 @@ void setup() {
   args.name = "ctl";
   esp_timer_create(&args, &ctlTimer);
   esp_timer_start_periodic(ctlTimer, 1000);
-  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.1\"}");
+  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.2\"}");
   printStatus();
   netReport();
   if (!powerOk()) setState(S_ESTOP);
@@ -346,20 +364,31 @@ void loop() {
   if (!powerOk() && state != S_ESTOP) {
     stopMove(); motorEnable(false); allLedOff(); setState(S_ESTOP); beep(200);
   }
-  // START button (active low, debounced by time)
-  static uint32_t t_btn = 0;
-  if (digitalRead(PIN_START) == LOW && millis() - t_btn > 400) {
-    t_btn = millis();
-    if (state == S_ESTOP) { if (powerOk()) { setState(S_IDLE); beep(60); } }
-    else if (state == S_IDLE) { setState(S_FEED); beep(60); }
-    else { stopMove(); motorEnable(false); allLedOff(); setState(S_IDLE); beep(60); }
+  // START button (active low): must stay pressed 60 ms and be released before it can act again (noise on a long wire cannot toggle it)
+  static uint32_t btn_low_since = 0; static bool btn_armed = true;
+  if (digitalRead(PIN_START) != LOW) { btn_low_since = 0; btn_armed = true; }
+  else {
+    if (!btn_low_since) btn_low_since = millis();
+    if (btn_armed && millis() - btn_low_since >= 60) {
+      btn_armed = false;
+      link_run = false;                                       // a button start is a local decision, not tied to the link watchdog
+      if (state == S_ESTOP) { if (powerOk()) { setState(S_IDLE); beep(60); } }
+      else if (state == S_IDLE) { ir_armed = false; ir_clear_t = 0; setState(S_FEED); beep(60); }
+      else { stopMove(); motorEnable(false); allLedOff(); setState(S_IDLE); beep(60); }
+    }
+  }
+  // link watchdog: host/web started a run but stopped talking → stop everything
+  if (link_run && state != S_IDLE && state != S_ESTOP && millis() - last_cmd_ms > LINK_TIMEOUT_MS) {
+    stopMove(); motorEnable(false); allLedOff(); link_run = false; setState(S_IDLE);
+    OUT.println("{\"ev\":\"error\",\"msg\":\"link lost: stopped\"}"); beep(150);
   }
   // IR debounce
   bool ir = irActive();
+  if (ir) ir_clear_t = 0; else { if (!ir_clear_t) ir_clear_t = millis(); if (millis() - ir_clear_t >= 300) ir_armed = true; }
   if (ir != ir_prev && millis() - ir_change > IR_DEBOUNCE_MS) {
     ir_prev = ir; ir_change = millis();
-    if (ir && state == S_FEED && auto_mode) {                  // leading edge of a tray
-      tray_id++; cam_timed_out = false;
+    if (ir && state == S_FEED && auto_mode && ir_armed) {      // leading edge of a tray
+      ir_armed = false; tray_id++; cam_timed_out = false;
       stopMove();
       setState(S_TO_CAM);
       startMove(D_CAM);
