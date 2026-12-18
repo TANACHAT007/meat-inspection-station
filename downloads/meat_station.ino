@@ -36,13 +36,14 @@ static OutTee OUT;
 enum State { S_IDLE, S_FEED, S_TO_CAM, S_AT_CAM, S_TO_SEN, S_AT_SEN, S_CLEAR, S_ESTOP };
 
 // ------------------------------------------------------------------ pins (ESP32-DevKitC)
-static const int PIN_PWM = 26;       // BTS7960 RPWM (forward, 20 kHz)
-static const int PIN_EN = 25;        // BTS7960 R_EN + L_EN (tied together) with 10 k pull-down to GND: the driver is OFF unless this pin is driven HIGH (no effect if R_EN/L_EN are still wired to +5 V)
-static const int PIN_DIR = 27;       // BTS7960 LPWM (reverse, 20 kHz)
+static const int PIN_PWM = 26;       // Cytron MD10C/MDD10A PWM (speed, 20 kHz)
+static const int PIN_EN = 25;        // unused with the Cytron driver (no enable pin); left as a spare output, always LOW
+static const int PIN_DIR = 27;       // Cytron MD10C/MDD10A DIR (plain digital output: HIGH = forward)
 static const int PIN_IR = 34;        // E18-D80NK open-collector output + 10 k pull-up to 3V3 (input-only pin), LOW = object present
 static const int PIN_START = 32;     // START button to GND (internal pull-up)
 static const int PIN_ESTOP_OK = 33;  // HIGH = 12 V present (E-stop released), through optocoupler or 100k/47k divider
 static const int PIN_LED_W = 16;     // single-channel RELAY module IN: white COB 12 V (on/off only, no dimming)
+static const bool LAMP_ON_NC = true;        // lamp wired to the relay's NC contact: lamp is ON while the coil is released (also at boot / after a reset), OFF while the coil is pulled in
 static const bool RELAY_ACTIVE_LOW = true;  // most 1-ch relay modules pull in when IN = LOW. Set false if yours turns on with HIGH
 static const int PIN_BUZZER = 19;
 static const int PIN_SDA = 21;
@@ -85,7 +86,7 @@ static const float HEAT_TRIP = 25.0f, HEAT_OK = 8.0f, HEAT_DECAY = 0.3f;   // pe
 static bool cooling = false;
 
 static inline void drvEnable(bool on) { digitalWrite(PIN_EN, on ? HIGH : LOW); }
-static inline void motorStop() { ledcWrite(PIN_PWM, 0); ledcWrite(PIN_DIR, 0); drvEnable(false); }
+static inline void motorStop() { ledcWrite(PIN_PWM, 0); digitalWrite(PIN_DIR, LOW); drvEnable(false); }
 
 static void motorWrite(float u) {          // u: signed duty, -1023..1023
   last_duty = u;
@@ -93,8 +94,8 @@ static void motorWrite(float u) {          // u: signed duty, -1023..1023
   float m = fabsf(u);
   if (m < 1) { motorStop(); return; }
   m = constrain(m + DUTY_MIN, 0.0f, 1023.0f);
-  ledcWrite(u >= 0 ? PIN_DIR : PIN_PWM, 0);               // opposite half-bridge off first
-  ledcWrite(u >= 0 ? PIN_PWM : PIN_DIR, (uint32_t)m);
+  digitalWrite(PIN_DIR, u >= 0 ? HIGH : LOW);             // MD10C/MDD10A: DIR sets the direction, PWM sets the speed (the ramp always passes through 0 before a reversal)
+  ledcWrite(PIN_PWM, (uint32_t)m);
 }
 
 static float speedNow() { return max(1.0f, k_full * duty_pct / 100.0f); }   // mm/s at the current duty
@@ -166,7 +167,7 @@ static bool irActive() { return digitalRead(PIN_IR) == LOW; }
 static bool powerOk() { return digitalRead(PIN_ESTOP_OK) == HIGH; }
 
 static bool led_on = false;
-static void relayWrite(bool on) { led_on = on; digitalWrite(PIN_LED_W, (on != RELAY_ACTIVE_LOW) ? HIGH : LOW); }
+static void relayWrite(bool on) { led_on = on; bool pull = (on != LAMP_ON_NC); digitalWrite(PIN_LED_W, (pull != RELAY_ACTIVE_LOW) ? HIGH : LOW); }   // pull = coil energised
 static void setLed(const String &ch, int v) {
   v = constrain(v, 0, 255);
   if (ch == "W") relayWrite(v > 0);
@@ -345,7 +346,6 @@ void setup() {
   pinMode(PIN_PWM, OUTPUT); digitalWrite(PIN_PWM, LOW); pinMode(PIN_DIR, OUTPUT); digitalWrite(PIN_DIR, LOW);   // driver inputs LOW first, before anything else can take time
   Serial.begin(115200);
   ledcAttach(PIN_PWM, 20000, 10);
-  ledcAttach(PIN_DIR, 20000, 10);
   motorStop();
   motorEnable(false);
   pinMode(PIN_IR, INPUT); pinMode(PIN_START, INPUT_PULLUP); pinMode(PIN_ESTOP_OK, INPUT);
