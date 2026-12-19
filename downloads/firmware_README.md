@@ -12,7 +12,7 @@
 | 26 | MD10C **PWM** | ความเร็ว 20 kHz (LEDC 10 บิต) |
 | 27 | MD10C **DIR** | ทิศทาง HIGH = เดินหน้า (สัญญาณ 3.3 V ใช้ได้) |
 | 25 | (ไม่ใช้) | MD10C ไม่มีขา enable · firmware ยังสั่ง LOW ไว้ |
-| 34 | โฟโต้เซนเซอร์ E18-D80NK | NPN open-collector + pull-up 10 k → 3V3, LOW = มีถาด |
+| 25 | โฟโต้เซนเซอร์ E18-D80NK (ย้ายจาก 34 เมื่อ 2026-12-19 ตามที่ต่อจริง) | NPN open-collector + pull-up 10 k → 3V3, LOW = มีถาด · **เป็นขา input เท่านั้น ห้ามสั่งเป็น output** (firmware 1.8) |
 | 32 | ปุ่ม START | ต่อลง GND (pull-up ภายใน) กดสลับ RUN/STOP |
 | 33 | ESTOP_OK | อ่านราง 12 V ผ่านออปโตคัปเปลอร์หรือตัวแบ่ง 100k/33k (≈ 3.0 V ที่ 12 V; 47k ได้ ≈ 3.8 V เกินพิกัด ESP32): HIGH = ไฟมา |
 | 16 | **รีเลย์ 1 ช่อง** ไฟ LED ขาว (COM=+12 V, NO=+LED) | เปิด/ปิดเท่านั้น · `RELAY_ACTIVE_LOW=true` (IN=LOW ดูด) |

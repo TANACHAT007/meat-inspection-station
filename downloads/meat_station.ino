@@ -37,9 +37,8 @@ enum State { S_IDLE, S_FEED, S_TO_CAM, S_AT_CAM, S_TO_SEN, S_AT_SEN, S_CLEAR, S_
 
 // ------------------------------------------------------------------ pins (ESP32-DevKitC)
 static const int PIN_PWM = 26;       // Cytron MD10C/MDD10A PWM (speed, 20 kHz)
-static const int PIN_EN = 25;        // unused with the Cytron driver (no enable pin); left as a spare output, always LOW
 static const int PIN_DIR = 27;       // Cytron MD10C/MDD10A DIR (plain digital output: HIGH = forward)
-static const int PIN_IR = 34;        // E18-D80NK open-collector output + 10 k pull-up to 3V3 (input-only pin), LOW = object present
+static const int PIN_IR = 25;        // E18-D80NK open-collector output (moved from 34 to 25 on 2026-12-19: wired there). INPUT only - never drive this pin. 10 k pull-up to 3V3 + internal pull-up, LOW = object present
 static const int PIN_START = 32;     // START button to GND (internal pull-up)
 static const int PIN_ESTOP_OK = 33;  // HIGH = 12 V present (E-stop released), through optocoupler or 100k/47k divider
 static const int PIN_LED_W = 16;     // single-channel RELAY module IN: white COB 12 V (on/off only, no dimming)
@@ -85,7 +84,7 @@ static float heat = 0;                               // motor duty-time budget: 
 static const float HEAT_TRIP = 25.0f, HEAT_OK = 8.0f, HEAT_DECAY = 0.3f;   // per second (100 % duty = +1/s, so ~36 s at 100 %, ~83 s at 60 %)
 static bool cooling = false;
 
-static inline void drvEnable(bool on) { digitalWrite(PIN_EN, on ? HIGH : LOW); }
+static inline void drvEnable(bool) { /* Cytron MD10C has no enable pin; GPIO25 is now the E18 sensor INPUT, so nothing may be driven here */ }
 static inline void motorStop() { ledcWrite(PIN_PWM, 0); digitalWrite(PIN_DIR, LOW); drvEnable(false); }
 
 static void motorWrite(float u) {          // u: signed duty, -1023..1023
@@ -257,7 +256,7 @@ setInterval(p,500);setInterval(function(){c('STATUS')},2000);c('STATUS')
 
 static void netRoutes() {
   web.on("/", HTTP_GET, []() { web.send_P(200, "text/html; charset=utf-8", PAGE); });
-  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.6\",\"safe\":1}"); });
+  web.on("/hello", HTTP_GET, []() { cors(); web.send(200, "application/json", "{\"ev\":\"hello\",\"fw\":\"meat_station 1.8\",\"safe\":1}"); });
   web.on("/cmd", HTTP_GET, []() {
     if (!authed()) return;
     String c = web.arg("c"); c.trim();
@@ -342,13 +341,13 @@ static void handleCommand(String cmd) {
 }
 
 void setup() {
-  pinMode(PIN_EN, OUTPUT); digitalWrite(PIN_EN, LOW);                                                                 // driver disabled first of all
+  /* GPIO25 = E18 input (see PIN_IR); no driver-enable output with the MD10C */                                                                 // driver disabled first of all
   pinMode(PIN_PWM, OUTPUT); digitalWrite(PIN_PWM, LOW); pinMode(PIN_DIR, OUTPUT); digitalWrite(PIN_DIR, LOW);   // driver inputs LOW first, before anything else can take time
   Serial.begin(115200);
   ledcAttach(PIN_PWM, 20000, 10);
   motorStop();
   motorEnable(false);
-  pinMode(PIN_IR, INPUT); pinMode(PIN_START, INPUT_PULLUP); pinMode(PIN_ESTOP_OK, INPUT);
+  pinMode(PIN_IR, INPUT_PULLUP); pinMode(PIN_START, INPUT_PULLUP); pinMode(PIN_ESTOP_OK, INPUT);
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_LED_W, RELAY_ACTIVE_LOW ? HIGH : LOW); pinMode(PIN_LED_W, OUTPUT);   // relay OFF before anything else
   allLedOff();
@@ -369,7 +368,7 @@ void setup() {
   args.name = "ctl";
   esp_timer_create(&args, &ctlTimer);
   esp_timer_start_periodic(ctlTimer, 1000);
-  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.6\"}");
+  OUT.println("{\"ev\":\"boot\",\"fw\":\"meat_station 1.8\"}");
   printStatus();
   netReport();
   if (!powerOk()) setState(S_ESTOP);

@@ -24,7 +24,7 @@
 | 25 | GPIOGND | J12.GND | black | GND · ESP32 → GND ร่วม |  |
 | 26 | J12.5V | E9.BN | brown | +5 V → BN |  |
 | 27 | J12.GND | E9.BU | blue | GND → BU |  |
-| 28 | E9.BK | GPIO34 | black | BK สัญญาณ → GPIO34 |  |
+| 28 | E9.BK | GPIO25 | black | BK สัญญาณ → GPIO25 |  |
 | 29 | E9.BK | R3.1 | black | BK → R3 |  |
 | 30 | R3.2 | GPIO3V3 | violet | R3 → 3V3 |  |
 | 31 | B1.NO1 | GPIO32 | yellow | NO1 → GPIO32 |  |
