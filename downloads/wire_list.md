@@ -16,12 +16,9 @@
 | 10 | E8.OUT- | J12.GND2 | black | OUT− · GND → GND | AWG22 |
 | 11 | E5.J7.1 | M1.J20.1 | red | M+ → M+ มอเตอร์ | AWG20 |
 | 12 | E5.J7.2 | M1.J20.2 | white | M− → M− มอเตอร์ | AWG20 |
-| 13 | GPIO26 | E5.J5.1 | yellow | GPIO26 → RPWM |  |
-| 14 | GPIO27 | E5.J5.2 | yellow | GPIO27 → LPWM |  |
-| 15 | J12.5V | E5.J5.3 | orange | +5 V → R_EN |  |
-| 16 | J12.5V | E5.J5.4 | orange | +5 V → L_EN |  |
-| 17 | J12.5V | E5.J5.7 | orange | +5 V → VCC |  |
-| 18 | J12.GND | E5.J5.8 | black | GND → GND |  |
+| 13 | GPIO26 | E5.J5.1 | yellow | GPIO26 → PWM |  |
+| 14 | GPIO27 | E5.J5.2 | yellow | GPIO27 → DIR |  |
+| 18 | J12.GND | E5.J5.3 | black | GND → GND |  |
 | 19 | J12.12V | F1.in | red | +12 V → ฟิวส์ 4 A | AWG18 |
 | 20 | J12.GND2 | E5.J6.2 | black | GND → B− | AWG18 |
 | 25 | GPIOGND | J12.GND | black | GND · ESP32 → GND ร่วม |  |
@@ -54,9 +51,9 @@
 | 86 | F1.out | E5.J6.1 | red | ฟิวส์ → B+ | AWG18 |
 | 87 | C1.+ | E5.J6.1 | red | ตัวเก็บประจุ 1000 µF + → B+ |  |
 | 88 | C1.- | E5.J6.2 | black | ตัวเก็บประจุ − → B− |  |
-| 80 | E5.J5.1 | R6.1 | yellow | RPWM → R6 (10 kΩ ดึงลง) |  |
-| 81 | R6.2 | J12.GND | black | R6 → GND |  |
-| 82 | E5.J5.2 | R7.1 | yellow | LPWM → R7 (10 kΩ ดึงลง) |  |
-| 83 | R7.2 | J12.GND | black | R7 → GND |  |
+| 80 | E5.J5.1 | R6.1 | yellow | PWM → R6 (10 kΩ ดึงลง) |  |
+| 81 | R6.2 | E5.J5.3 | black | R6 → GND |  |
+| 82 | E5.J5.2 | R7.1 | yellow | DIR → R7 (10 kΩ ดึงลง) |  |
+| 83 | R7.2 | E5.J5.3 | black | R7 → GND |  |
 
 สายเบอร์ 60–77 ในหน้า 5 และสายแจกไฟ (+12 V, +5 V, GND) ในหน้า 4–5 เป็นป้ายปลายสาย ต่อไปที่ราง/ขาไฟตามชื่อ (ดูภาพ)
